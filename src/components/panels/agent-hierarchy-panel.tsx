@@ -46,19 +46,22 @@ function NodeRow({ node, depth, now }: { node: HierarchyNode; depth: number; now
           {hasKids ? (open ? '▾' : '▸') : '·'}
         </button>
         <span className="text-xs text-muted-foreground w-16 shrink-0">{node.kind === 'session' ? 'session' : (node.subagentType ?? 'sub-agent')}</span>
-        <span className="font-medium truncate max-w-[28rem]" title={node.name}>{node.name}</span>
+        <span className="font-medium truncate max-w-[28rem]" title={node.fullName}>{node.name}</span>
         <span className="font-mono text-xs text-muted-foreground truncate max-w-[10rem]" title={node.id}>{node.id.slice(0, 8)}</span>
         <span className={`px-1.5 py-0.5 rounded text-xs ${STATUS_STYLE[node.status] ?? ''}`}>{node.status}</span>
-        {node.needsInput && <span className="px-1.5 py-0.5 rounded text-xs bg-red-500/20 text-red-400">needs input</span>}
+        {node.unread && <span className="px-1.5 py-0.5 rounded text-xs bg-purple-500/20 text-purple-300" title="Agent replied and the session has been quiet for 5+ min (heuristic)">unread</span>}
+        {node.needsInput &&<span className="px-1.5 py-0.5 rounded text-xs bg-red-500/20 text-red-400">needs input</span>}
         <span className="ml-auto flex items-center gap-4 text-xs text-muted-foreground whitespace-nowrap">
           <span>{node.model ?? '-'}</span>
-          <span title={`in ${node.tokens.input} / out ${node.tokens.output} / cache read ${node.tokens.cacheRead} / cache write ${node.tokens.cacheCreate}`}>
-            {fmtTokens(node.tokens.total)} tok
+          <span title={`in ${node.tokens.input} / out ${node.tokens.output} (shown). Cache read ${node.tokens.cacheRead.toLocaleString()} / cache write ${node.tokens.cacheCreate.toLocaleString()} (not counted)`}>
+            {fmtTokens(node.tokens.total)} tok <span className="opacity-60">+{fmtTokens(node.tokens.cacheRead + node.tokens.cacheCreate)} cache</span>
           </span>
-          <span title="Last request context vs window (window assumed)">
+          <span title={`Last request: ${node.contextTokens ?? 0} tokens of ${node.contextLimit} window`}>
             ctx {node.contextPercent === null ? '-' : `${node.contextPercent}%`}
           </span>
-          <span>{node.costUsd === null ? '' : `$${node.costUsd.toFixed(2)}`}</span>
+          <span title={node.costUsd === null ? 'Estimated from token usage and the price table' : 'Reported by Claude Code (session total incl. sub-agents)'}>
+            {node.costUsd !== null ? `$${node.costUsd.toFixed(2)}` : node.costEstimateUsd > 0 ? `~$${node.costEstimateUsd.toFixed(2)}` : ''}
+          </span>
           <span>{fmtAgo(node.lastActivityAt, now)}</span>
         </span>
       </div>
@@ -116,7 +119,7 @@ export function AgentHierarchyPanel() {
         <>
           <div className="text-xs text-muted-foreground">
             {data.totals.sessions} sessions, {data.totals.subagents} sub-agents, {data.totals.running} running, {data.totals.needsInput} need input.
-            Unread flags, Mac, cloud and Duet sources are not available yet.
+            Unread is a heuristic. Mac, cloud and Duet sources are not available yet.
           </div>
           {data.machines.map((m) => (
             <div key={m.id}>

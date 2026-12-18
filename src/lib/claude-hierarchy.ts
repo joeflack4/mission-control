@@ -18,14 +18,17 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
+import { getModelPricing } from '@/lib/token-pricing'
 
 export type AgentStatus = 'running' | 'idle' | 'asleep' | 'finished'
 
 export interface HierarchyNode {
   id: string
   kind: 'session' | 'subagent'
-  /** Human title: custom title, agent name, spawn description or first prompt. */
+  /** Human title (cleaned, <= ~60 chars): custom title, agent name, spawn description or first prompt. */
   name: string
+  /** Untruncated source of `name` (for tooltips). */
+  fullName: string
   sessionId: string
   project: string | null
   gitBranch: string | null
@@ -33,14 +36,23 @@ export interface HierarchyNode {
   status: AgentStatus
   /** Waiting on the user (pending AskUserQuestion, or turn ended with a question). */
   needsInput: boolean
-  /** Not derivable from transcripts; always null for now. */
+  /**
+   * Best-effort "unread" heuristic (sessions only; null for sub-agents). True when the
+   * last real (non tool-result) user message is older than the last assistant message,
+   * that assistant message finished its turn (stop_reason end_turn, no pending tool
+   * use), and the transcript has been quiet for UNREAD_QUIET_MS. Transcripts record no
+   * read receipts, so this means "agent replied and you probably haven't answered".
+   */
   unread: boolean | null
   startedAt: number | null
   lastActivityAt: number | null
   messageCount: number
+  /** Deduplicated per API message. `total` = input + output only; cache is reported separately. */
   tokens: { input: number; output: number; cacheRead: number; cacheCreate: number; total: number }
-  /** Authoritative total from a cost-state record when present (main sessions). */
+  /** Authoritative total from this session's own cost-state record (main sessions only). */
   costUsd: number | null
+  /** Estimate from this transcript's usage and the price table (own messages, no children). */
+  costEstimateUsd: number
   /** Tokens in the last request context (input + cache read + cache create). */
   contextTokens: number | null
   contextLimit: number
@@ -72,17 +84,52 @@ export interface HierarchyOptions {
   maxFileBytes?: number
   runningMs?: number
   idleMs?: number
+  unreadQuietMs?: number
 }
 
 const DEFAULT_MAX_FILE_BYTES = 100 * 1024 * 1024
 const RUNNING_MS = 2 * 60 * 1000
 const IDLE_MS = 60 * 60 * 1000
+const UNREAD_QUIET_MS = 5 * 60 * 1000
+const TITLE_MAX = 60
 
 interface Parsed {
   node: HierarchyNode
   spawns: Array<{ agentId: string; description: string | null; subagentType: string | null }>
   customTitle: string | null
   firstPrompt: string | null
+}
+
+/** Clean raw prompt text into a short title: slash-command tags become "/cmd args", other tags are stripped. */
+export function cleanTitle(raw: string, max = TITLE_MAX): string {
+  let t = raw
+  const cmd = /<command-name>\s*([^<]*?)\s*<\/command-name>/i.exec(t)
+  if (cmd) {
+    const args = /<command-args>\s*([\s\S]*?)\s*<\/command-args>/i.exec(t)
+    t = `${cmd[1]} ${args ? args[1] : ''}`
+  }
+  t = t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t
+}
+
+function estimateCost(model: string | null, u: Usage): number {
+  const p = getModelPricing(model ?? '')
+  const inRate = p.inputPerMTok
+  const readRate = p.cacheReadPerMTok ?? inRate * 0.1
+  const write5 = p.cacheWritePerMTok ?? inRate * 1.25
+  const write1h = inRate * 2
+  const cc1h = Math.min(u.cacheCreate1h, u.cacheCreate)
+  return (
+    (u.input * inRate + u.output * p.outputPerMTok + u.cacheRead * readRate + (u.cacheCreate - cc1h) * write5 + cc1h * write1h) / 1_000_000
+  )
+}
+
+interface Usage {
+  input: number
+  output: number
+  cacheRead: number
+  cacheCreate: number
+  cacheCreate1h: number
 }
 
 function contextLimitFor(model: string | null): number {
@@ -103,13 +150,14 @@ function textOf(content: unknown): string {
 async function parseTranscript(
   filePath: string,
   base: { id: string; kind: 'session' | 'subagent'; sessionId: string },
-  opts: Required<Pick<HierarchyOptions, 'now' | 'runningMs' | 'idleMs'>>,
+  opts: Required<Pick<HierarchyOptions, 'now' | 'runningMs' | 'idleMs' | 'unreadQuietMs'>>,
 ): Promise<Parsed> {
   const stat = fs.statSync(filePath)
   const node: HierarchyNode = {
     id: base.id,
     kind: base.kind,
     name: base.id,
+    fullName: base.id,
     sessionId: base.sessionId,
     project: null,
     gitBranch: null,
@@ -122,6 +170,7 @@ async function parseTranscript(
     messageCount: 0,
     tokens: { input: 0, output: 0, cacheRead: 0, cacheCreate: 0, total: 0 },
     costUsd: null,
+    costEstimateUsd: 0,
     contextTokens: null,
     contextLimit: 200_000,
     contextPercent: null,
@@ -135,6 +184,14 @@ async function parseTranscript(
   let lastTs: number | null = null
   let lastAssistant: { askUser: boolean; endTurnQuestion: boolean; hasToolUse: boolean } | null = null
   let sawUserAfterAssistant = false
+  let lastRealUserTs: number | null = null
+  let lastAssistantTs: number | null = null
+  let lastAssistantFinished = false
+  // Streaming writes one line per content block with the same message.id and repeated
+  // usage; keep only the latest usage per id so tokens/cost are not multiplied.
+  const usageById = new Map<string, { model: string | null; u: Usage }>()
+  let anon = 0
+  let lastUsage: Usage | null = null
 
   const rl = readline.createInterface({ input: fs.createReadStream(filePath, { encoding: 'utf8' }), crlfDelay: Infinity })
   for await (const line of rl) {
@@ -160,7 +217,15 @@ async function parseTranscript(
 
     if (type === 'custom-title' && typeof o.customTitle === 'string') customTitle = o.customTitle
     else if (type === 'agent-name' && typeof o.agentName === 'string' && !customTitle) customTitle = o.agentName
-    else if (type === 'cost-state' && typeof o.totalCostUSD === 'number') node.costUsd = o.totalCostUSD
+    else if (
+      type === 'cost-state' &&
+      typeof o.totalCostUSD === 'number' &&
+      (typeof o.sessionId !== 'string' || o.sessionId === base.sessionId)
+    ) {
+      // Resumed sessions copy the parent's cost-state row (it carries the parent's
+      // sessionId); only trust rows that belong to this session.
+      node.costUsd = o.totalCostUSD
+    }
 
     const tur = o.toolUseResult
     if (tur && typeof tur === 'object' && typeof tur.agentId === 'string') {
@@ -177,7 +242,11 @@ async function parseTranscript(
       const isToolResult = Array.isArray(content) && content.some((c: any) => c?.type === 'tool_result')
       if (!isToolResult && !o.isMeta && !firstPrompt) {
         const text = textOf(content).trim()
-        if (text) firstPrompt = text.slice(0, 120)
+        if (text) firstPrompt = text.slice(0, 600)
+      }
+      if (!isToolResult && !o.isMeta) {
+        const ts = typeof o.timestamp === 'string' ? Date.parse(o.timestamp) : NaN
+        if (Number.isFinite(ts)) lastRealUserTs = ts
       }
       if (lastAssistant) sawUserAfterAssistant = true
     } else if (type === 'assistant' && o.message) {
@@ -191,15 +260,20 @@ async function parseTranscript(
         const out = Number(u.output_tokens) || 0
         const cr = Number(u.cache_read_input_tokens) || 0
         const cc = Number(u.cache_creation_input_tokens) || 0
-        node.tokens.input += inp
-        node.tokens.output += out
-        node.tokens.cacheRead += cr
-        node.tokens.cacheCreate += cc
-        node.contextTokens = inp + cr + cc
+        const cc1h = Number(u.cache_creation?.ephemeral_1h_input_tokens) || 0
+        const usage: Usage = { input: inp, output: out, cacheRead: cr, cacheCreate: cc, cacheCreate1h: cc1h }
+        const key = typeof m.id === 'string' && m.id ? m.id : `anon-${anon++}`
+        usageById.set(key, { model, u: usage })
+        lastUsage = usage
       }
       const blocks: any[] = Array.isArray(m.content) ? m.content : []
       const askUser = blocks.some((b) => b?.type === 'tool_use' && (b.name === 'AskUserQuestion' || b.name === 'ExitPlanMode'))
       const hasToolUse = blocks.some((b) => b?.type === 'tool_use')
+      {
+        const ts = typeof o.timestamp === 'string' ? Date.parse(o.timestamp) : NaN
+        if (Number.isFinite(ts)) lastAssistantTs = ts
+        lastAssistantFinished = m.stop_reason === 'end_turn' && !hasToolUse
+      }
       const text = textOf(blocks).trim()
       lastAssistant = {
         askUser,
@@ -210,7 +284,20 @@ async function parseTranscript(
     }
   }
 
-  node.tokens.total = node.tokens.input + node.tokens.output + node.tokens.cacheRead + node.tokens.cacheCreate
+  for (const { model, u } of usageById.values()) {
+    node.tokens.input += u.input
+    node.tokens.output += u.output
+    node.tokens.cacheRead += u.cacheRead
+    node.tokens.cacheCreate += u.cacheCreate
+    node.costEstimateUsd += estimateCost(model, u)
+  }
+  node.costEstimateUsd = Math.round(node.costEstimateUsd * 10000) / 10000
+  node.tokens.total = node.tokens.input + node.tokens.output
+  // Context = last request's prompt size (fresh input + cache read + cache write).
+  if (lastUsage) {
+    const lu = lastUsage as Usage
+    node.contextTokens = lu.input + lu.cacheRead + lu.cacheCreate
+  }
   if (lastTs !== null) node.lastActivityAt = Math.max(lastTs, 0) || stat.mtimeMs
   node.lastActivityAt = Math.max(node.lastActivityAt ?? 0, stat.mtimeMs)
   node.contextLimit = contextLimitFor(node.model)
@@ -222,7 +309,16 @@ async function parseTranscript(
 
   const age = opts.now - (node.lastActivityAt ?? 0)
   node.status = age < opts.runningMs ? 'running' : age < opts.idleMs ? 'idle' : 'asleep'
+  if (base.kind === 'session') {
+    const quiet = opts.now - (node.lastActivityAt ?? 0) >= opts.unreadQuietMs
+    node.unread = lastAssistantTs !== null && lastAssistantFinished && (lastRealUserTs === null || lastAssistantTs > lastRealUserTs) && quiet
+  }
   return { node, spawns, customTitle, firstPrompt }
+}
+
+function setName(n: HierarchyNode, raw: string) {
+  n.fullName = cleanTitle(raw, Infinity) || raw
+  n.name = cleanTitle(raw)
 }
 
 function listFiles(dir: string, pred: (name: string) => boolean): string[] {
@@ -257,7 +353,7 @@ export async function scanClaudeHierarchy(options: HierarchyOptions = {}): Promi
   const now = options.now ?? Date.now()
   const windowMs = options.windowMs ?? 0
   const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
-  const popts = { now, runningMs: options.runningMs ?? RUNNING_MS, idleMs: options.idleMs ?? IDLE_MS }
+  const popts = { now, runningMs: options.runningMs ?? RUNNING_MS, idleMs: options.idleMs ?? IDLE_MS, unreadQuietMs: options.unreadQuietMs ?? UNREAD_QUIET_MS }
   const projectsDir = path.join(claudeHome, 'projects')
   const sessions: HierarchyNode[] = []
 
@@ -299,7 +395,7 @@ export async function scanClaudeHierarchy(options: HierarchyOptions = {}): Promi
       if (!main) continue
       const titleFile = readJson(path.join(sessionDir, 'custom-title.json'))
       const titleFromFile = typeof titleFile?.customTitle === 'string' ? titleFile.customTitle : null
-      main.node.name = main.customTitle || titleFromFile || main.firstPrompt || sessionId
+      setName(main.node, main.customTitle || titleFromFile || main.firstPrompt || sessionId)
 
       const parsedSubs = new Map<string, Parsed>()
       for (const f of subFiles) {
@@ -318,7 +414,7 @@ export async function scanClaudeHierarchy(options: HierarchyOptions = {}): Promi
           const child = parsedSubs.get(s.agentId)
           if (!child || attached.has(s.agentId)) continue
           attached.add(s.agentId)
-          child.node.name = s.description || child.customTitle || child.firstPrompt || child.node.id
+          setName(child.node, s.description || child.customTitle || child.firstPrompt || child.node.id)
           child.node.subagentType = s.subagentType
           parent.node.children.push(child.node)
         }
@@ -332,7 +428,7 @@ export async function scanClaudeHierarchy(options: HierarchyOptions = {}): Promi
       }
       for (const [id, p] of parsedSubs) {
         if (attached.has(id)) continue
-        p.node.name = p.customTitle || p.firstPrompt || id
+        setName(p.node, p.customTitle || p.firstPrompt || id)
         main.node.children.push(p.node)
       }
       const sortRec = (n: HierarchyNode) => {
@@ -346,6 +442,19 @@ export async function scanClaudeHierarchy(options: HierarchyOptions = {}): Promi
       sessions.push(main.node)
     }
   }
+
+  // Resumed sessions copy the parent's sub-agent files. Keep each agentId under the
+  // earliest-started session that contains it and drop the later copies.
+  const seenAgents = new Set<string>()
+  const prune = (n: HierarchyNode) => {
+    n.children = n.children.filter((c) => {
+      if (seenAgents.has(c.id)) return false
+      seenAgents.add(c.id)
+      return true
+    })
+    n.children.forEach(prune)
+  }
+  ;[...sessions].sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0)).forEach(prune)
 
   sessions.sort((a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
 
