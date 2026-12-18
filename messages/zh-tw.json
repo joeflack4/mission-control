@@ -91,6 +91,7 @@
     "nodes": "節點",
     "approvals": "審批",
     "office": "辦公室",
+    "agentHierarchy": "Agent Tree",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "告警",

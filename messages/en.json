@@ -91,6 +91,7 @@
     "nodes": "Nodes",
     "approvals": "Approvals",
     "office": "Office",
+    "agentHierarchy": "Agent Tree",
     "logout": "Logout",
     "cron": "Cron",
     "webhooks": "Webhooks",

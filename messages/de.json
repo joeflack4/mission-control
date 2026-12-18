@@ -91,6 +91,7 @@
     "nodes": "Knoten",
     "approvals": "Genehmigungen",
     "office": "Büro",
+    "agentHierarchy": "Agent Tree",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "Warnungen",
