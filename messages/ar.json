@@ -91,6 +91,7 @@
     "nodes": "العقد",
     "approvals": "الموافقات",
     "office": "المكتب",
+    "agentHierarchy": "Agent Tree",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "التنبيهات",

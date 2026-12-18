@@ -91,6 +91,7 @@
     "nodes": "Узлы",
     "approvals": "Согласования",
     "office": "Офис",
+    "agentHierarchy": "Agent Tree",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "Оповещения",

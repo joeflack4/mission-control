@@ -91,6 +91,7 @@
     "nodes": "노드",
     "approvals": "승인",
     "office": "오피스",
+    "agentHierarchy": "Agent Tree",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "알림",

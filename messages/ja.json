@@ -91,6 +91,7 @@
     "nodes": "ノード",
     "approvals": "承認",
     "office": "オフィス",
+    "agentHierarchy": "Agent Tree",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "アラート",
