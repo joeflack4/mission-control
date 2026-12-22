@@ -7,6 +7,7 @@ const requiredFiles = [
   'openapi.json',
   'ops/templates/openclaw-gateway@.service',
   'src/lib/schema.sql',
+  'scripts/hooks/off-switch.mjs',
 ]
 const allowedRoots = new Set([
   '.next',
@@ -16,6 +17,7 @@ const allowedRoots = new Set([
   'ops',
   'package.json',
   'public',
+  'scripts',
   'server.js',
   'src',
 ])
@@ -67,6 +69,10 @@ for (const file of files) {
 const allowedSourceFiles = new Set(['src/lib/schema.sql'])
 for (const file of files.filter((candidate) => candidate.startsWith('src/'))) {
   if (!allowedSourceFiles.has(file)) failures.push(`unexpected source file included: ${file}`)
+}
+
+for (const file of files.filter((candidate) => candidate.startsWith('scripts/'))) {
+  if (file !== 'scripts/hooks/off-switch.mjs') failures.push(`unexpected script included: ${file}`)
 }
 
 if (failures.length > 0) {
