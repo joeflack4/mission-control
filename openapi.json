@@ -3311,13 +3311,220 @@
         }
       }
     },
+    "/api/claude/skill-names": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Joined skill names and scheduled-task skills",
+        "operationId": "getClaudeSkillNames",
+        "responses": {
+          "200": {
+            "description": "Saved names, and the skill and task names found in transcripts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "aliases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "alias": {
+                            "type": "string"
+                          },
+                          "skill": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "task": {
+                            "type": "string"
+                          },
+                          "skill": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "knownSkills": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "knownTasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden, or unavailable in strict workspaces"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Join skill names or set the skill of a scheduled task",
+        "description": "Operators only; agent keys are refused.",
+        "operationId": "changeClaudeSkillNames",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "alias",
+                      "skill"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "set_alias"
+                        ]
+                      },
+                      "alias": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "skill": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "alias"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "delete_alias"
+                        ]
+                      },
+                      "alias": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "task",
+                      "skill"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "set_task"
+                        ]
+                      },
+                      "task": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "skill": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "task"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "delete_task"
+                        ]
+                      },
+                      "task": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "404": {
+            "description": "No such entry"
+          },
+          "409": {
+            "description": "The list is full"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden, or unavailable in strict workspaces"
+          }
+        }
+      }
+    },
     "/api/claude/usage": {
       "get": {
         "tags": [
           "Sessions"
         ],
-        "summary": "Claude Code cost by day, model, project and session",
-        "description": "Costs are USD at API list prices. Days are calendar days in the server's time zone. No prompts or message text are returned.",
+        "summary": "Claude Code cost by day, model, project, session and skill",
+        "description": "Costs are USD at API list prices, each response at the price of the day it was made. Days are calendar days in the server's time zone. No prompts or message text are returned.",
         "operationId": "getClaudeUsage",
         "parameters": [
           {
@@ -3335,11 +3542,25 @@
               "default": 30
             },
             "description": "Calendar days up to today; 0 is all time."
+          },
+          {
+            "name": "runs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "whole",
+                "label"
+              ],
+              "default": "whole"
+            },
+            "description": "whole: a scheduled run counts wholly toward one skill. label: each response on its own."
           }
         ],
         "responses": {
           "200": {
-            "description": "Totals plus byDay, byModel, byProject and topSessions",
+            "description": "Totals plus byDay, byModel, byProject, topSessions, bySkill and byDaySkill",
             "content": {
               "application/json": {
                 "schema": {
@@ -3400,6 +3621,77 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "runs": {
+                      "type": "string",
+                      "enum": [
+                        "whole",
+                        "label"
+                      ]
+                    },
+                    "bySkill": {
+                      "type": "array",
+                      "description": "Costliest first. The costs add up to totals.cost.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "skill": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "null for no skill"
+                          },
+                          "cost": {
+                            "type": "number"
+                          },
+                          "share": {
+                            "type": "number"
+                          },
+                          "responses": {
+                            "type": "number"
+                          },
+                          "inputTokens": {
+                            "type": "number"
+                          },
+                          "outputTokens": {
+                            "type": "number"
+                          },
+                          "cacheReadTokens": {
+                            "type": "number"
+                          },
+                          "cacheWriteTokens": {
+                            "type": "number"
+                          },
+                          "lastUsed": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "slot": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "Chart colour 1-8"
+                          }
+                        }
+                      }
+                    },
+                    "byDaySkill": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "skill": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "cost": {
+                            "type": "number"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -3407,7 +3699,7 @@
             }
           },
           "400": {
-            "description": "Invalid days value"
+            "description": "Invalid days or runs value"
           },
           "401": {
             "description": "Unauthorized"
