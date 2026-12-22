@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { calculateClaudeUsageCost, calculateTokenCost, findClaudePricing, getModelPricing, type ClaudeUsage } from '@/lib/token-pricing'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { CLAUDE_PRICING, calculateClaudeUsageCost, calculateTokenCost, findClaudePricing, getModelPricing, type ClaudeUsage } from '@/lib/token-pricing'
 import { getProviderFromModel } from '@/lib/provider-subscriptions'
 
 describe('token pricing', () => {
@@ -129,5 +129,39 @@ describe('Claude usage cost', () => {
   it('does not price a new point release as its older sibling', () => {
     expect(findClaudePricing('claude-opus-5-9')).toBeNull()
     expect(calculateClaudeUsageCost('claude-opus-5-9', usage({ output: M }))).toBeNull()
+  })
+})
+
+describe('prices with start dates', () => {
+  const usage: ClaudeUsage = {
+    input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, webSearches: 0, fast: false, usOnly: false,
+  }
+  // A made-up model: no real price change is recorded yet.
+  const model = 'claude-made-up-1'
+  const day = (text: string) => Date.parse(text)
+
+  beforeAll(() => {
+    CLAUDE_PRICING[model] = [
+      { inputPerMTok: 2, outputPerMTok: 8, validFrom: '2030-03-01' },
+      { inputPerMTok: 1, outputPerMTok: 4 },
+      { inputPerMTok: 3, outputPerMTok: 12, validFrom: '2030-06-01' },
+    ]
+  })
+  afterAll(() => { delete CLAUDE_PRICING[model] })
+
+  it('uses the price in force when the response was made', () => {
+    expect(calculateClaudeUsageCost(model, usage, day('2030-02-28T23:59:59Z'))).toBe(4)
+    expect(calculateClaudeUsageCost(model, usage, day('2030-03-01T00:00:00Z'))).toBe(8)
+    expect(calculateClaudeUsageCost(model, usage, day('2030-05-31T12:00:00Z'))).toBe(8)
+    expect(calculateClaudeUsageCost(model, usage, day('2030-07-01T00:00:00Z'))).toBe(12)
+  })
+
+  it('uses the newest price when there is no time', () => {
+    expect(calculateClaudeUsageCost(model, usage)).toBe(12)
+    expect(calculateClaudeUsageCost(model, usage, 0)).toBe(12)
+  })
+
+  it('gives models with one price the same cost at any date', () => {
+    expect(calculateClaudeUsageCost('claude-opus-5-5', usage, day('2020-01-01T00:00:00Z'))).toBe(20)
   })
 })

@@ -16,6 +16,10 @@ vi.mock('@/lib/db', () => ({
   }),
   logAuditEvent: vi.fn(),
 }))
+vi.mock('@/lib/claude-skill-names', () => ({
+  loadSkillNames: () => ({ aliases: new Map(), tasks: new Map() }),
+  assignSkillColors: (top: string[]) => new Map(top.map((skill, i) => [skill, i + 1])),
+}))
 
 let home: string
 let GET: typeof import('@/app/api/claude/usage/route').GET
@@ -26,8 +30,8 @@ beforeAll(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-usage-route-'))
   const dir = path.join(home, 'projects', 'slug')
   fs.mkdirSync(path.join(dir, 'a', 'subagents'), { recursive: true })
-  const reply = (id: string, timestamp: string) => JSON.stringify({
-    type: 'assistant', sessionId: 'a', timestamp, cwd: '/work/demo-app',
+  const reply = (id: string, timestamp: string, skill?: string) => JSON.stringify({
+    type: 'assistant', sessionId: 'a', timestamp, cwd: '/work/demo-app', attributionSkill: skill,
     message: {
       id, role: 'assistant', model: 'claude-opus-5-6',
       content: [{ type: 'text', text: 'SECRET-REPLY' }],
@@ -35,7 +39,7 @@ beforeAll(async () => {
     },
   })
   const prompt = JSON.stringify({ type: 'user', sessionId: 'a', message: { role: 'user', content: 'SECRET-PROMPT' } })
-  fs.writeFileSync(path.join(dir, 'a.jsonl'), [prompt, reply('m1', new Date().toISOString()), reply('m2', '2020-01-01T12:00:00.000Z')].join('\n') + '\n')
+  fs.writeFileSync(path.join(dir, 'a.jsonl'), [prompt, reply('m1', new Date().toISOString(), 'demo:tidy'), reply('m2', '2020-01-01T12:00:00.000Z')].join('\n') + '\n')
   fs.writeFileSync(path.join(dir, 'a', 'subagents', 'agent-x.jsonl'), reply('m3', new Date().toISOString()) + '\n')
   process.env.MC_CLAUDE_HOME = home
   vi.resetModules()
@@ -77,6 +81,19 @@ describe('GET /api/claude/usage', () => {
     const all = await (await get('?days=0')).json()
     expect(all.totals).toMatchObject({ cost: 60, responses: 3 })
     expect(JSON.stringify(all)).not.toContain('SECRET')
+  })
+
+  it('splits the cost by skill', async () => {
+    const report = await (await get('?days=7&runs=label')).json()
+    expect(report.runs).toBe('label')
+    expect(report.bySkill.map((s: { skill: string | null; cost: number; slot: number | null }) => [s.skill, s.cost, s.slot]))
+      .toEqual(expect.arrayContaining([['tidy', 20, 1], [null, 20, null]]))
+    expect(report.byDaySkill).toHaveLength(2)
+    expect((await (await get()).json()).runs).toBe('whole')
+  })
+
+  it('rejects other run modes', async () => {
+    for (const query of ['?runs=all', '?runs=', '?runs=Label']) expect((await get(query)).status).toBe(400)
   })
 
   it('defaults to 30 days', async () => {
