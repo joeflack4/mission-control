@@ -2,6 +2,9 @@
 /**
  * Write a made-up Claude Code home for demos, screenshots and manual testing.
  *
+ * It has invented skills for the cost-per-skill view (one under an old and a new name)
+ * and one scheduled task.
+ *
  *   node scripts/demo/make-claude-home.mjs <outDir>
  *   MC_CLAUDE_HOME=<outDir> pnpm dev
  *
@@ -46,6 +49,7 @@ function transcript({ sessionId, project, branch, agentId }) {
   const cwd = `/Users/demo/projects/${project}`
   const lines = []
   let lastAt = 0
+  let skill = null
   const push = (at, entry) => {
     lastAt = at
     lines.push({
@@ -74,7 +78,7 @@ function transcript({ sessionId, project, branch, agentId }) {
       cache_creation: { ephemeral_5m_input_tokens: written, ephemeral_1h_input_tokens: 0 },
     }
     for (const block of blocks) {
-      push(at, { type: 'assistant', message: { id, type: 'message', role: 'assistant', model, content: [block], stop_reason: stop, usage } })
+      push(at, { type: 'assistant', ...(skill ? { attributionSkill: skill } : {}), message: { id, type: 'message', role: 'assistant', model, content: [block], stop_reason: stop, usage } })
     }
   }
   const thinking = { type: 'thinking', thinking: '' }
@@ -84,6 +88,16 @@ function transcript({ sessionId, project, branch, agentId }) {
   return {
     lines,
     lastAt: () => lastAt,
+    /** The skill Claude Code records on the responses that follow. Null for none. */
+    skill(name) {
+      skill = name
+    },
+    /** A sub-agent loads a skill itself; its later responses count toward it. */
+    loadSkill(at, model, context, name) {
+      const call = tool('Skill', { skill: name })
+      respond(at, { model, context, output: 200, stop: 'tool_use', blocks: [call] })
+      push(at, { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'ok' }] } })
+    },
     user(at, content) {
       push(at, { type: 'user', message: { role: 'user', content } })
     },
@@ -144,9 +158,12 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(1), project, branch })
   main.user(95, 'Add a weekly meal planner to Recipe Box. Priya wants to drag recipes onto days.')
   main.work(93, OPUS, 48_000, 1_400, 'Reading the recipe model and routes.')
+  main.skill('feature-plan')
   main.spawn(88, OPUS, 92_000, 'a4d1e07b9c2f', 'Design the meal plan data model', 'Plan')
+  main.skill('ui-build')
   main.spawn(70, OPUS, 160_000, 'b72c9a15e0d4', 'Build the drag and drop week view', 'general-purpose')
   main.work(40, OPUS, 240_000, 2_200, 'Wiring the planner into the navigation.')
+  main.skill(null)
   main.spawn(18, OPUS, 310_000, 'd5e8210fc3b9', 'Write end-to-end tests for the planner', 'general-purpose')
   main.work(0.4, OPUS, 388_000, 1_800, 'Checking how the sub-agents are doing.')
 
@@ -169,6 +186,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
 
   const tests = agent(1, project, 'd5e8210fc3b9', branch)
   tests.user(18, 'Write end-to-end tests for the planner.')
+  tests.loadSkill(14, SONNET, 40_000, 'test-writer')
   tests.work(9, SONNET, 47_000, 2_400)
   tests.work(0.3, SONNET, 88_000, 1_900, 'Running the new tests.')
 
@@ -187,9 +205,11 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
 {
   const project = 'trail-notes'
   const main = transcript({ sessionId: uuid(2), project, branch: 'feat/offline-maps' })
-  main.user(46, 'Make the map work offline. Marco loses signal on most of his hikes.')
+  main.user(46, '<scheduled-task name="nightly-map-check">Make the map work offline. Marco loses signal on most of his hikes.</scheduled-task>')
   main.work(42, OPUS, 66_000, 1_900)
+  main.skill('tile-compare')
   main.spawn(36, OPUS, 98_000, 'e13a7c94b5f0', 'Compare offline tile formats', 'Explore')
+  main.skill(null)
   main.ask(8, OPUS, 142_000, 900, 'Should offline maps cover only saved trails, or the whole region?', ['Saved trails', 'Whole region'])
 
   const tiles = agent(2, project, 'e13a7c94b5f0', 'feat/offline-maps')
@@ -209,6 +229,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(3), project, branch: 'main' })
   main.user(58, 'Why do watering reminders fire twice for Aiko?')
   main.work(52, SONNET, 38_000, 1_200)
+  main.skill('bug-hunt')
   main.work(40, SONNET, 71_000, 1_600)
   main.reply(26, SONNET, 84_000, 2_100, 'Fixed: the reminder was scheduled both on save and on app start. I merged demo-lab/plant-pal#31. All checks passed on [PR #31](https://github.com/demo-lab/plant-pal/pull/31).')
   save({ n: 3, project, main })
@@ -220,6 +241,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(4), project, branch: 'chore/tidy' })
   main.user(75, 'Tidy up the CSV import for Sam.')
   main.work(68, SONNET, 29_000, 1_000)
+  main.skill('csv-cleanup')
   main.reply(50, SONNET, 44_000, 1_500, 'The import now skips blank rows and reports bad dates. I pushed the fix as https://github.com/demo-lab/budget-garden/commit/4f2c9ab. I wrote the list of bad rows to `reports/bad-rows.csv`.')
   main.user(42, 'Thanks, that is all for now.')
   save({ n: 4, project, branch: 'chore/tidy', title: 'CSV import cleanup', main })
@@ -232,6 +254,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(5), project, branch: 'feat/search' })
   main.user(3 * 1440 + 200, 'Recipe search misses plurals. Make "tomatoes" find "tomato".')
   main.work(3 * 1440 + 190, OPUS, 54_000, 1_700)
+  main.skill('search-tuning')
   main.spawn(3 * 1440 + 180, OPUS, 96_000, 'f68b0d2a41ce', 'Measure search quality on sample queries', 'general-purpose')
   main.reply(3 * 1440 + 120, OPUS, 130_000, 2_400, 'Stemming fixes plurals. I opened demo-lab/recipe-box#12 as a pull request. SQLite full-text search would rank better.')
   const shared = main.lines.length
@@ -242,7 +265,9 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   measure.reply(3 * 1440 + 160, SONNET, 90_000, 1_900, '17 of 20 sample queries now find the right recipe.')
   const agents = [{ id: 'f68b0d2a41ce', t: measure, type: 'general-purpose', description: 'Measure search quality on sample queries', model: SONNET, finished: true }]
 
+  main.skill(null)
   main.user(3 * 1440 + 100, 'Keep stemming for now. Ship it.')
+  main.skill('release-notes')
   main.reply(3 * 1440 + 60, OPUS, 150_000, 1_100, 'Shipped on the search branch. I merged demo-lab/recipe-box#12. Issue [9](https://github.com/demo-lab/recipe-box/issues/9) is closed.')
   main.user(3 * 1440 + 50, 'Great, thank you.')
   save({ n: 5, project, branch: 'feat/search', title: 'Recipe search plurals', main, agents })
@@ -250,6 +275,8 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const fork = transcript({ sessionId: uuid(6), project, branch: 'spike/fts' })
   fork.lines.push(...main.lines.slice(0, shared))
   fork.user(2 * 1440 + 90, 'Try SQLite full-text search instead and compare.')
+  // The old name of search-tuning, to be joined on the page.
+  fork.skill('recipe-search')
   fork.work(2 * 1440 + 80, OPUS, 176_000, 2_600)
   fork.reply(2 * 1440 + 30, OPUS, 214_000, 2_900, 'Full-text search finds 19 of 20 queries. It is worth switching. The comparison page is live at https://example.com/.')
   fork.user(2 * 1440 + 20, 'Agreed. We will do that next week.')
@@ -262,6 +289,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(7), project, branch: 'main' })
   main.user(6 * 1440 + 80, 'Generate Swiss pairings for the club night. Lena runs it on Thursdays.')
   main.work(6 * 1440 + 74, HAIKU, 58_000, 1_800)
+  main.skill('swiss-pairings')
   main.work(6 * 1440 + 60, HAIKU, 126_000, 2_300)
   main.spawn(6 * 1440 + 50, HAIKU, 148_000, '8c27f5e9d1a3', 'Check pairing rules against past rounds', 'general-purpose')
   main.reply(6 * 1440 + 20, HAIKU, 171_000, 1_400, 'Pairings are ready and nobody repeats an opponent. I saved them in `pairings/round-4.md`. PR #8 is merged.')
@@ -284,6 +312,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(8), project, branch: 'fix/units' })
   main.user(9 * 1440 + 130, 'Distances show in miles for Tomas even with kilometres selected.')
   main.work(9 * 1440 + 120, SONNET, 33_000, 1_100)
+  main.skill('unit-check')
   main.work(9 * 1440 + 100, SONNET, 57_000, 1_700)
   main.reply(9 * 1440 + 90, SONNET, 69_000, 900, 'The chart ignored the unit setting. It reads it now. I merged demo-lab/bike-log#4.')
   main.user(9 * 1440 + 85, 'Checked, it works.')
