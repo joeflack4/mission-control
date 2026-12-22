@@ -13,6 +13,7 @@ const nextConfig = {
       './openapi.json',
       './ops/templates/openclaw-gateway@.service',
       './src/lib/schema.sql',
+      './scripts/hooks/off-switch.mjs',
     ],
   },
   outputFileTracingExcludes: {

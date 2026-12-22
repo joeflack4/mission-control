@@ -13,3 +13,6 @@ scripts/*
 !scripts/check-node-version.mjs
 !scripts/prepare-standalone-artifact.mjs
 !scripts/load-env.sh
+!scripts/hooks/
+scripts/hooks/*
+!scripts/hooks/off-switch.mjs

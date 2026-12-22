@@ -12,6 +12,7 @@ const allowedRoots = new Set([
   'ops',
   'package.json',
   'public',
+  'scripts',
   'server.js',
   'src',
 ])
@@ -42,6 +43,13 @@ for (const entry of await readdir(path.join(root, 'ops', 'templates'))) {
   if (entry !== 'openclaw-gateway@.service') {
     await rm(path.join(root, 'ops', 'templates', entry), { recursive: true, force: true })
   }
+}
+// The off switch's hook is copied from here into the data folder when it is installed.
+for (const entry of await readdir(path.join(root, 'scripts'))) {
+  if (entry !== 'hooks') await rm(path.join(root, 'scripts', entry), { recursive: true, force: true })
+}
+for (const entry of await readdir(path.join(root, 'scripts', 'hooks'))) {
+  if (entry !== 'off-switch.mjs') await rm(path.join(root, 'scripts', 'hooks', entry), { recursive: true, force: true })
 }
 await mkdir(path.dirname(schemaPath), { recursive: true })
 

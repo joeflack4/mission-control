@@ -97,6 +97,10 @@
       "description": "Updates between copies of this app"
     },
     {
+      "name": "Off switch",
+      "description": "Stop Claude Code tool calls on this computer"
+    },
+    {
       "name": "Docs",
       "description": "API documentation"
     }
@@ -3342,6 +3346,246 @@
           },
           "409": {
             "description": "Name already listed"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/off-switch": {
+      "get": {
+        "tags": [
+          "Off switch"
+        ],
+        "summary": "Whether the hook is installed, what is stopped, and recent refused calls",
+        "description": "Any signed-in user can read.",
+        "operationId": "getOffSwitch",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Off switch"
+        ],
+        "summary": "Stop something, let it run again, or reset a broken rules file",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
+        "operationId": "changeOffSwitch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "kind"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "stop"
+                      },
+                      "kind": {
+                        "enum": [
+                          "all",
+                          "session",
+                          "project",
+                          "tool",
+                          "command"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 1000
+                      },
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "until": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "id"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "resume"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "reset"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Not a valid rule"
+          },
+          "404": {
+            "description": "No such rule"
+          },
+          "409": {
+            "description": "The rules file cannot be read"
+          },
+          "429": {
+            "description": "Too many requests"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/off-switch/hook": {
+      "get": {
+        "tags": [
+          "Off switch"
+        ],
+        "summary": "Preview the change to Claude Code settings.json",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
+        "operationId": "previewOffSwitchHook",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "install",
+                "remove"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Unknown action"
+          },
+          "409": {
+            "description": "settings.json cannot be changed safely"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Off switch"
+        ],
+        "summary": "Install or remove the hook, or test it",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
+        "operationId": "changeOffSwitchHook",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "version"
+                    ],
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "install",
+                          "remove"
+                        ]
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "test"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Not a valid request"
+          },
+          "409": {
+            "description": "settings.json changed since the preview, or is not valid JSON"
+          },
+          "429": {
+            "description": "Too many requests"
           },
           "401": {
             "description": "Not signed in"
