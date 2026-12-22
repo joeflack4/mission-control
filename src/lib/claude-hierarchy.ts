@@ -199,7 +199,7 @@ async function parseTranscript(filePath: string, sessionId: string): Promise<Par
   const assistantIds = new Set<string>()
   let userMessages = 0
   let anon = 0
-  let last: LastResponse | null = null
+  let last = null as LastResponse | null
   let userAfterAssistant = false
   let lastRealUserTs: number | null = null
 
@@ -278,7 +278,7 @@ async function parseTranscript(filePath: string, sessionId: string): Promise<Par
         parsed.contextTokens = record.usage.input + record.usage.cacheRead + record.usage.cacheWrite
       }
       const blocks: any[] = Array.isArray(m.content) ? m.content : []
-      const previous: LastResponse | null = last?.id === id ? last : null
+      const previous = last?.id === id ? last : null
       last = {
         id,
         askUser: !!previous?.askUser || blocks.some((b) => b?.type === 'tool_use' && (b.name === 'AskUserQuestion' || b.name === 'ExitPlanMode')),
