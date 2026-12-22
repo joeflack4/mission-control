@@ -8,16 +8,17 @@
  * This module parses those JSONL files to extract:
  * - Session metadata (model, project, git branch, timestamps)
  * - Message counts (user, assistant, tool uses)
- * - Token usage (input, output, estimated cost)
+ * - Token usage and cost, sub-agents included (see claude-usage.ts for how it is counted)
  * - Activity status (active if last message < 5 minutes ago)
  */
 
 import { createReadStream, readdirSync, statSync } from 'fs'
 import { createInterface } from 'readline'
-import { join } from 'path'
+import { basename, join } from 'path'
 import { config } from './config'
 import { getDatabase } from './db'
 import { logger } from './logger'
+import { attributeUsage, toUsageRecord, type TranscriptUsage, type UsageRecord } from './claude-usage'
 
 // Skip JSONL files larger than this to avoid excessive I/O
 const DEFAULT_MAX_SESSION_FILE_BYTES = 50 * 1024 * 1024 // 50 MB
@@ -50,18 +51,6 @@ const MAX_SESSION_FILE_BYTES = getEnvPositiveInt('MC_MAX_SESSION_FILE_BYTES', DE
 // window, preserving today's behavior for anyone not setting this.
 const SESSION_SCAN_WINDOW_MS = getEnvNonNegativeInt('MC_SESSION_SCAN_WINDOW_MS', 0)
 
-// Rough per-token pricing (USD) for cost estimation
-// Per-token prices (USD / token). Source: official Anthropic pricing docs,
-// verified 2026-05. Opus 4.5/4.6 = $5/$25, Sonnet 4.6 = $3/$15,
-// Haiku 4.5 = $1/$5 per MTok.
-const MODEL_PRICING: Record<string, { input: number; output: number }> = {
-  'claude-opus-4-6': { input: 5 / 1_000_000, output: 25 / 1_000_000 },
-  'claude-sonnet-4-6': { input: 3 / 1_000_000, output: 15 / 1_000_000 },
-  'claude-haiku-4-5': { input: 1 / 1_000_000, output: 5 / 1_000_000 },
-}
-
-const DEFAULT_PRICING = { input: 3 / 1_000_000, output: 15 / 1_000_000 }
-
 // "Active" window. Upstream default was 90 minutes which surfaced too many
 // stale jsonls; 2 minutes was too tight (any pause >2 min in an active host
 // CLI dropped the session out of "active"). 15 minutes covers normal think
@@ -78,13 +67,27 @@ interface SessionStats {
   userMessages: number
   assistantMessages: number
   toolUses: number
+  /** Prompt tokens including cache, plus sub-agents. */
   inputTokens: number
   outputTokens: number
+  /** USD at API list prices, sub-agents included. */
   estimatedCost: number
+  /** The part of `estimatedCost` spent by sub-agents. */
+  subagentCost: number
+  /** Tokens left out of `estimatedCost` because their model has no known price. */
+  unpricedTokens: number
   firstMessageAt: string | null
   lastMessageAt: string | null
   lastUserPrompt: string | null
   isActive: boolean
+}
+
+/** What one transcript file says on its own, before usage is shared out between sessions. */
+interface ParsedSessionFile {
+  stats: Omit<SessionStats, 'inputTokens' | 'outputTokens' | 'estimatedCost' | 'subagentCost' | 'unpricedTokens' | 'isActive'>
+  records: UsageRecord[]
+  sidechainRecords: UsageRecord[]
+  lastActivityMs: number
 }
 
 interface JSONLEntry {
@@ -95,6 +98,7 @@ interface JSONLEntry {
   gitBranch?: string
   cwd?: string
   message?: {
+    id?: string
     role?: string
     content?: string | Array<{ type: string; text?: string; id?: string }>
     model?: string
@@ -120,7 +124,7 @@ function clampTimestamp(ms: number): number {
 // WARN every cycle. Reset on process restart.
 const warnedOversized = new Set<string>()
 
-async function parseSessionFile(filePath: string, projectSlug: string, fileMtimeMs: number, fileSizeBytes: number): Promise<SessionStats | null> {
+async function parseSessionFile(filePath: string, projectSlug: string, fileMtimeMs: number, fileSizeBytes: number): Promise<ParsedSessionFile | null> {
   try {
     if (fileSizeBytes > MAX_SESSION_FILE_BYTES) {
       if (!warnedOversized.has(filePath)) {
@@ -133,17 +137,17 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
       return null
     }
 
-    let sessionId: string | null = null
+    // The file name is the session's own ID. The IDs inside can be another session's:
+    // a fork starts with lines copied from the session it came from.
+    const sessionId = basename(filePath, '.jsonl')
     let model: string | null = null
     let gitBranch: string | null = null
     let projectPath: string | null = null
     let userMessages = 0
-    let assistantMessages = 0
+    const assistantMessageIds = new Set<string>()
+    const records: UsageRecord[] = []
+    const sidechainRecords: UsageRecord[] = []
     let toolUses = 0
-    let inputTokens = 0
-    let outputTokens = 0
-    let cacheReadTokens = 0
-    let cacheCreationTokens = 0
     let firstMessageAt: string | null = null
     let lastMessageAt: string | null = null
     let lastUserPrompt: string | null = null
@@ -166,10 +170,6 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
           continue
         }
 
-        if (!sessionId && entry.sessionId) {
-          sessionId = entry.sessionId
-        }
-
         if (!gitBranch && entry.gitBranch) {
           gitBranch = entry.gitBranch
         }
@@ -183,7 +183,12 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
           lastMessageAt = entry.timestamp
         }
 
-        if (entry.isSidechain) continue
+        if (entry.isSidechain) {
+          // Older Claude Code versions wrote sub-agent lines into the session's own file.
+          const record = toUsageRecord(entry, `${filePath}#sidechain-${sidechainRecords.length}`)
+          if (record) sidechainRecords.push(record)
+          continue
+        }
 
         if (entry.type === 'user' && entry.message) {
           userMessages++
@@ -194,19 +199,16 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
         }
 
         if (entry.type === 'assistant' && entry.message) {
-          assistantMessages++
+          // One response spans several lines, one per content block.
+          const fallbackId = `${filePath}#${assistantMessageIds.size}`
+          assistantMessageIds.add(entry.message.id || fallbackId)
 
-          if (entry.message.model) {
+          if (entry.message.model && entry.message.model !== '<synthetic>') {
             model = entry.message.model
           }
 
-          const usage = entry.message.usage
-          if (usage) {
-            inputTokens += (usage.input_tokens || 0)
-            cacheReadTokens += (usage.cache_read_input_tokens || 0)
-            cacheCreationTokens += (usage.cache_creation_input_tokens || 0)
-            outputTokens += (usage.output_tokens || 0)
-          }
+          const record = toUsageRecord(entry, fallbackId)
+          if (record) records.push(record)
 
           if (Array.isArray(entry.message.content)) {
             for (const block of entry.message.content) {
@@ -219,44 +221,81 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
       rl.close()
     }
 
-    if (!hasLines || !sessionId || (userMessages === 0 && assistantMessages === 0)) return null
-
-    const pricing = (model && MODEL_PRICING[model]) || DEFAULT_PRICING
-    const estimatedCost =
-      inputTokens * pricing.input +
-      cacheReadTokens * pricing.input * 0.1 +
-      cacheCreationTokens * pricing.input * 1.25 +
-      outputTokens * pricing.output
+    if (!hasLines || (userMessages === 0 && assistantMessageIds.size === 0)) return null
 
     const parsedFirstMs = firstMessageAt ? clampTimestamp(new Date(firstMessageAt).getTime()) : 0
     const parsedLastMs = lastMessageAt ? clampTimestamp(new Date(lastMessageAt).getTime()) : 0
     const mtimeMs = clampTimestamp(fileMtimeMs)
     const effectiveLastMs = Math.max(parsedLastMs, mtimeMs)
     const effectiveFirstMs = parsedFirstMs || mtimeMs
-    const isActive = effectiveLastMs > 0 && (Date.now() - effectiveLastMs) < ACTIVE_THRESHOLD_MS
-
-    const totalInputTokens = inputTokens + cacheReadTokens + cacheCreationTokens
 
     return {
-      sessionId,
-      projectSlug,
-      projectPath,
-      model,
-      gitBranch,
-      userMessages,
-      assistantMessages,
-      toolUses,
-      inputTokens: totalInputTokens,
-      outputTokens,
-      estimatedCost: Math.round(estimatedCost * 10000) / 10000,
-      firstMessageAt: effectiveFirstMs ? new Date(effectiveFirstMs).toISOString() : null,
-      lastMessageAt: effectiveLastMs ? new Date(effectiveLastMs).toISOString() : null,
-      lastUserPrompt,
-      isActive,
+      stats: {
+        sessionId,
+        projectSlug,
+        projectPath,
+        model,
+        gitBranch,
+        userMessages,
+        assistantMessages: assistantMessageIds.size,
+        toolUses,
+        firstMessageAt: effectiveFirstMs ? new Date(effectiveFirstMs).toISOString() : null,
+        lastMessageAt: effectiveLastMs ? new Date(effectiveLastMs).toISOString() : null,
+        lastUserPrompt,
+      },
+      records,
+      sidechainRecords,
+      lastActivityMs: effectiveLastMs,
     }
   } catch (err) {
     logger.warn({ err, filePath }, 'Failed to parse Claude session file')
     return null
+  }
+}
+
+// Transcripts are append-only and most never change again, so keep what each one said
+// until its size or modification time moves.
+const fileCache = new Map<string, { mtimeMs: number; size: number; value: unknown }>()
+
+async function cached<T>(filePath: string, stat: { mtimeMs: number; size: number }, read: () => Promise<T | null>): Promise<T | null> {
+  const hit = fileCache.get(filePath)
+  if (hit && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size) return hit.value as T
+  const value = await read()
+  // null means the read failed or the file has nothing yet, so try again next time.
+  if (value !== null) fileCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, value })
+  return value
+}
+
+async function readSubagentUsage(filePath: string): Promise<UsageRecord[] | null> {
+  const records: UsageRecord[] = []
+  const rl = createInterface({ input: createReadStream(filePath, { encoding: 'utf-8' }), crlfDelay: Infinity })
+  try {
+    for await (const line of rl) {
+      if (!line.includes('"usage"')) continue
+      try {
+        const record = toUsageRecord(JSON.parse(line), `${filePath}#${records.length}`)
+        if (record) records.push(record)
+      } catch {
+        continue
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, filePath }, 'Failed to read Claude sub-agent file')
+    return null
+  } finally {
+    rl.close()
+  }
+  return records
+}
+
+/** Sub-agent transcripts of one session, at any depth below its `subagents` folder. */
+function listSubagentFiles(sessionDir: string): string[] {
+  try {
+    return readdirSync(join(sessionDir, 'subagents'), { withFileTypes: true, recursive: true })
+      .filter(entry => entry.isFile() && /^agent-.+\.jsonl$/.test(entry.name))
+      .map(entry => join(entry.parentPath, entry.name))
+  } catch {
+    return [] // no sub-agents
   }
 }
 
@@ -273,7 +312,9 @@ export async function scanClaudeSessions(): Promise<SessionStats[]> {
     return [] // No projects directory — Claude Code not installed or never used
   }
 
-  const sessions: SessionStats[] = []
+  const parsedFiles: ParsedSessionFile[] = []
+  const usageFiles: TranscriptUsage[] = []
+  const seenFiles = new Set<string>()
 
   for (const projectSlug of projectDirs) {
     const projectDir = join(projectsDir, projectSlug)
@@ -304,12 +345,47 @@ export async function scanClaudeSessions(): Promise<SessionStats[]> {
       if (SESSION_SCAN_WINDOW_MS > 0 && (Date.now() - fileStat.mtimeMs) > SESSION_SCAN_WINDOW_MS) {
         continue // outside the configured window, skip before opening/parsing
       }
-      const parsed = await parseSessionFile(filePath, projectSlug, fileStat.mtimeMs, fileStat.size)
-      if (parsed) sessions.push(parsed)
+      seenFiles.add(filePath)
+      const parsed = await cached(filePath, fileStat, () =>
+        parseSessionFile(filePath, projectSlug, fileStat.mtimeMs, fileStat.size))
+      if (!parsed) continue
+      parsedFiles.push(parsed)
+      const { sessionId } = parsed.stats
+      usageFiles.push({ sessionId, subagent: false, records: parsed.records })
+      usageFiles.push({ sessionId, subagent: true, records: parsed.sidechainRecords })
+
+      for (const subagentPath of listSubagentFiles(join(projectDir, sessionId))) {
+        try {
+          const subagentStat = statSync(subagentPath)
+          if (subagentStat.size > MAX_SESSION_FILE_BYTES) continue
+          seenFiles.add(subagentPath)
+          const records = await cached(subagentPath, subagentStat, () => readSubagentUsage(subagentPath))
+          if (records) usageFiles.push({ sessionId, subagent: true, records })
+        } catch {
+          continue // file disappeared between readdir and stat
+        }
+      }
     }
   }
 
-  return sessions
+  for (const filePath of fileCache.keys()) {
+    if (!seenFiles.has(filePath)) fileCache.delete(filePath)
+  }
+
+  const usage = attributeUsage(usageFiles)
+  const round = (usd: number) => Math.round(usd * 10000) / 10000
+  return parsedFiles.map(({ stats, lastActivityMs }) => {
+    const used = usage.get(stats.sessionId)
+    return {
+      ...stats,
+      inputTokens: (used?.own.inputTokens ?? 0) + (used?.subagents.inputTokens ?? 0),
+      outputTokens: (used?.own.outputTokens ?? 0) + (used?.subagents.outputTokens ?? 0),
+      estimatedCost: round((used?.own.cost ?? 0) + (used?.subagents.cost ?? 0)),
+      subagentCost: round(used?.subagents.cost ?? 0),
+      unpricedTokens: (used?.own.unpricedTokens ?? 0) + (used?.subagents.unpricedTokens ?? 0),
+      isActive: lastActivityMs > 0 && (Date.now() - lastActivityMs) < ACTIVE_THRESHOLD_MS,
+    }
+  })
 }
 
 // Throttle full disk scans — at most once per 30 seconds
@@ -338,10 +414,10 @@ export async function syncClaudeSessions(force = false): Promise<{ ok: boolean; 
       INSERT INTO claude_sessions (
         session_id, project_slug, project_path, model, git_branch,
         user_messages, assistant_messages, tool_uses,
-        input_tokens, output_tokens, estimated_cost,
+        input_tokens, output_tokens, estimated_cost, subagent_cost, unpriced_tokens,
         first_message_at, last_message_at, last_user_prompt,
         is_active, scanned_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(session_id) DO UPDATE SET
         model = excluded.model,
         git_branch = excluded.git_branch,
@@ -351,6 +427,8 @@ export async function syncClaudeSessions(force = false): Promise<{ ok: boolean; 
         input_tokens = excluded.input_tokens,
         output_tokens = excluded.output_tokens,
         estimated_cost = excluded.estimated_cost,
+        subagent_cost = excluded.subagent_cost,
+        unpriced_tokens = excluded.unpriced_tokens,
         last_message_at = excluded.last_message_at,
         last_user_prompt = excluded.last_user_prompt,
         is_active = excluded.is_active,
@@ -368,7 +446,7 @@ export async function syncClaudeSessions(force = false): Promise<{ ok: boolean; 
         upsert.run(
           s.sessionId, s.projectSlug, s.projectPath, s.model, s.gitBranch,
           s.userMessages, s.assistantMessages, s.toolUses,
-          s.inputTokens, s.outputTokens, s.estimatedCost,
+          s.inputTokens, s.outputTokens, s.estimatedCost, s.subagentCost, s.unpricedTokens,
           s.firstMessageAt, s.lastMessageAt, s.lastUserPrompt,
           s.isActive ? 1 : 0, nowSec, nowSec,
         )

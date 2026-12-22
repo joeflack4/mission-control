@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTokenCost, getModelPricing } from '@/lib/token-pricing'
+import { calculateClaudeUsageCost, calculateTokenCost, findClaudePricing, getModelPricing, type ClaudeUsage } from '@/lib/token-pricing'
 import { getProviderFromModel } from '@/lib/provider-subscriptions'
 
 describe('token pricing', () => {
@@ -87,5 +87,47 @@ describe('token pricing', () => {
     expect(getProviderFromModel('anthropic/claude-sonnet-4-5')).toBe('anthropic')
     expect(getProviderFromModel('venice/llama-3.3-70b')).toBe('venice')
     expect(getProviderFromModel('gateway::codex-mini')).toBe('openai')
+  })
+})
+
+describe('Claude usage cost', () => {
+  const usage = (over: Partial<ClaudeUsage> = {}): ClaudeUsage => ({
+    input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, webSearches: 0, fast: false, usOnly: false, ...over,
+  })
+  const M = 1_000_000
+
+  it('prices each token type at its own rate (Opus 5.6)', () => {
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ input: M }))).toBeCloseTo(4)
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ output: M }))).toBeCloseTo(20)
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ cacheRead: M }))).toBeCloseTo(0.2)
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ cacheWrite: M }))).toBeCloseTo(5)
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ cacheWrite: M, cacheWrite1h: M }))).toBeCloseTo(8)
+  })
+
+  it('uses the standard 0.1x cache read rate where the model has no special one', () => {
+    expect(calculateClaudeUsageCost('claude-sonnet-4-6', usage({ cacheRead: M }))).toBeCloseTo(0.3)
+  })
+
+  it('switches Haiku 5.5 to long-prompt prices above 100,000 prompt tokens, cache included', () => {
+    expect(calculateClaudeUsageCost('claude-haiku-5-5', usage({ cacheRead: 100_000 }))).toBeCloseTo(0.001)
+    expect(calculateClaudeUsageCost('claude-haiku-5-5', usage({ input: 1, cacheRead: 100_000 }))).toBeCloseTo(0.0050005)
+  })
+
+  it('applies fast mode, US-only and web search charges', () => {
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ output: M, fast: true }))).toBeCloseTo(40)
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ output: M, usOnly: true }))).toBeCloseTo(22)
+    expect(calculateClaudeUsageCost('claude-opus-5-6', usage({ webSearches: 100 }))).toBeCloseTo(1)
+  })
+
+  it('accepts prefixes, snapshot dates and context markers', () => {
+    for (const name of ['anthropic/claude-sonnet-5-6', 'gateway::claude-sonnet-5-6', 'claude-sonnet-5-6-20261001', 'claude-sonnet-5-6[1m]']) {
+      expect(findClaudePricing(name)?.outputPerMTok, name).toBe(10)
+    }
+    expect(findClaudePricing('claude-opus-4-20250514')?.outputPerMTok).toBe(75)
+  })
+
+  it('does not price a new point release as its older sibling', () => {
+    expect(findClaudePricing('claude-opus-5-9')).toBeNull()
+    expect(calculateClaudeUsageCost('claude-opus-5-9', usage({ output: M }))).toBeNull()
   })
 })
