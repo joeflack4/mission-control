@@ -3005,6 +3005,229 @@
         }
       }
     },
+    "/api/claude/claims": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Claims Claude Code sessions made about finished work",
+        "description": "Reads local transcripts and stored results. Contacts nothing.",
+        "operationId": "listClaudeClaims",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "description": "How far back; 0 is all time.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                0,
+                1,
+                7,
+                30
+              ],
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary counts and claims, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object",
+                      "description": "Counts for the period. All but `dismissed` leave out dismissed claims.",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "confirmed": {
+                          "type": "integer"
+                        },
+                        "contradicted": {
+                          "type": "integer"
+                        },
+                        "unchecked": {
+                          "type": "integer"
+                        },
+                        "waiting": {
+                          "type": "integer"
+                        },
+                        "dismissed": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "pr_merged",
+                              "pr_opened",
+                              "checks_passed",
+                              "issue_closed",
+                              "issue_opened",
+                              "commit_pushed",
+                              "page_live",
+                              "file_written"
+                            ]
+                          },
+                          "target": {
+                            "type": "object"
+                          },
+                          "sentence": {
+                            "type": "string"
+                          },
+                          "claimedAt": {
+                            "type": "integer",
+                            "description": "Epoch milliseconds"
+                          },
+                          "result": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": [
+                              "confirmed",
+                              "contradicted",
+                              "unchecked",
+                              null
+                            ],
+                            "description": "null means not checked yet"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "evidenceUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "checkedAt": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "dismissed": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid days"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Read failed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Check claims, or mark a sentence as not a claim",
+        "description": "Needs the operator role; agent keys are refused. `check` checks unsettled claims (up to 200 per call) and contacts GitHub and the pages the agents named.",
+        "operationId": "updateClaudeClaims",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "check"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "id",
+                      "dismissed"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "dismiss"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "dismissed": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`{ checked }` after a check, `{ ok: true }` after a dismiss"
+          },
+          "400": {
+            "description": "Unknown action or bad body"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No such claim"
+          },
+          "429": {
+            "description": "Too many requests"
+          },
+          "500": {
+            "description": "Check failed"
+          }
+        }
+      }
+    },
     "/api/claude/hierarchy": {
       "get": {
         "tags": [
