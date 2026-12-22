@@ -13,11 +13,13 @@
  */
 
 import { createReadStream, readdirSync, statSync } from 'fs'
+import { readFile } from 'fs/promises'
 import { createInterface } from 'readline'
 import { basename, join } from 'path'
 import { config } from './config'
 import { getDatabase } from './db'
 import { logger } from './logger'
+import { resolveSkills, scheduledTaskName, skillReader, type SkillFile } from './claude-skills'
 import { attributeUsage, chargeResponses, toUsageRecord, type ChargedResponse, type TranscriptUsage, type UsageRecord } from './claude-usage'
 
 // Skip JSONL files larger than this to avoid excessive I/O
@@ -87,6 +89,8 @@ interface ParsedSessionFile {
   stats: Omit<SessionStats, 'inputTokens' | 'outputTokens' | 'estimatedCost' | 'subagentCost' | 'unpricedTokens' | 'isActive'>
   records: UsageRecord[]
   sidechainRecords: UsageRecord[]
+  /** Set when the session is a scheduled run. */
+  task: string | null
   lastActivityMs: number
 }
 
@@ -152,6 +156,10 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
     let lastMessageAt: string | null = null
     let lastUserPrompt: string | null = null
     let hasLines = false
+    let task: string | null = null
+    let replied = false
+    const readSkill = skillReader()
+    const readSidechainSkill = skillReader()
 
     const rl = createInterface({
       input: createReadStream(filePath, { encoding: 'utf-8' }),
@@ -186,11 +194,14 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
         if (entry.isSidechain) {
           // Older Claude Code versions wrote sub-agent lines into the session's own file.
           const record = toUsageRecord(entry, `${filePath}#sidechain-${sidechainRecords.length}`)
+          readSidechainSkill(entry, record)
           if (record) sidechainRecords.push(record)
           continue
         }
 
         if (entry.type === 'user' && entry.message) {
+          // A run counts as scheduled only when that is how it began.
+          if (!task && !replied) task = scheduledTaskName(entry)
           userMessages++
           const msg = entry.message
           if (typeof msg.content === 'string' && msg.content.length > 0) {
@@ -208,7 +219,11 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
           }
 
           const record = toUsageRecord(entry, fallbackId)
-          if (record) records.push(record)
+          readSkill(entry, record)
+          if (record) {
+            records.push(record)
+            if (record.model !== '<synthetic>') replied = true
+          }
 
           if (Array.isArray(entry.message.content)) {
             for (const block of entry.message.content) {
@@ -245,6 +260,7 @@ async function parseSessionFile(filePath: string, projectSlug: string, fileMtime
       },
       records,
       sidechainRecords,
+      task,
       lastActivityMs: effectiveLastMs,
     }
   } catch (err) {
@@ -268,12 +284,16 @@ async function cached<T>(filePath: string, stat: { mtimeMs: number; size: number
 
 async function readSubagentUsage(filePath: string): Promise<UsageRecord[] | null> {
   const records: UsageRecord[] = []
+  const readSkill = skillReader()
   const rl = createInterface({ input: createReadStream(filePath, { encoding: 'utf-8' }), crlfDelay: Infinity })
   try {
     for await (const line of rl) {
-      if (!line.includes('"usage"')) continue
+      // "promptId" marks the sub-agent's instructions, which end a skill it loaded.
+      if (!line.includes('"usage"') && !line.includes('"promptId"')) continue
       try {
-        const record = toUsageRecord(JSON.parse(line), `${filePath}#${records.length}`)
+        const entry = JSON.parse(line)
+        const record = toUsageRecord(entry, `${filePath}#${records.length}`)
+        readSkill(entry, record)
         if (record) records.push(record)
       } catch {
         continue
@@ -288,12 +308,27 @@ async function readSubagentUsage(filePath: string): Promise<UsageRecord[] | null
   return records
 }
 
+/** The tool call that started a sub-agent, as recorded beside its transcript. */
+async function parentToolUse(subagentPath: string): Promise<string | null> {
+  const metaPath = subagentPath.replace(/\.jsonl$/, '.meta.json')
+  try {
+    const meta = await cached(metaPath, statSync(metaPath), async () => {
+      const { toolUseId } = JSON.parse(await readFile(metaPath, 'utf-8'))
+      return { toolUseId: typeof toolUseId === 'string' ? toolUseId : null }
+    })
+    return meta?.toolUseId ?? null
+  } catch {
+    return null
+  }
+}
+
 /** Sub-agent transcripts of one session, at any depth below its `subagents` folder. */
 function listSubagentFiles(sessionDir: string): string[] {
   try {
     return readdirSync(join(sessionDir, 'subagents'), { withFileTypes: true, recursive: true })
       .filter(entry => entry.isFile() && /^agent-.+\.jsonl$/.test(entry.name))
       .map(entry => join(entry.parentPath, entry.name))
+      .sort()
   } catch {
     return [] // no sub-agents
   }
@@ -353,8 +388,13 @@ async function readTranscripts(): Promise<{ parsedFiles: ParsedSessionFile[]; us
       parsedFiles.push(parsed)
       const { sessionId, projectPath } = parsed.stats
       const project = projectPath?.split(/[\\/]/).filter(Boolean).pop() || projectSlug
-      usageFiles.push({ sessionId, project, subagent: false, records: parsed.records })
-      usageFiles.push({ sessionId, project, subagent: true, records: parsed.sidechainRecords })
+      const { task } = parsed
+      usageFiles.push({ sessionId, project, task, subagent: false, records: parsed.records })
+      usageFiles.push({ sessionId, project, task, subagent: true, records: parsed.sidechainRecords })
+      const skillFiles: SkillFile[] = [
+        { agent: null, parentToolUse: null, records: parsed.records },
+        { agent: null, parentToolUse: null, records: parsed.sidechainRecords },
+      ]
 
       for (const subagentPath of listSubagentFiles(join(projectDir, sessionId))) {
         try {
@@ -362,11 +402,16 @@ async function readTranscripts(): Promise<{ parsedFiles: ParsedSessionFile[]; us
           if (subagentStat.size > MAX_SESSION_FILE_BYTES) continue
           seenFiles.add(subagentPath)
           const records = await cached(subagentPath, subagentStat, () => readSubagentUsage(subagentPath))
-          if (records) usageFiles.push({ sessionId, project, subagent: true, records })
+          if (!records) continue
+          seenFiles.add(subagentPath.replace(/\.jsonl$/, '.meta.json'))
+          skillFiles.push({ agent: subagentPath, parentToolUse: await parentToolUse(subagentPath), records })
+          usageFiles.push({ sessionId, project, task, subagent: true, records })
         } catch {
           continue // file disappeared between readdir and stat
         }
       }
+      // Needs the whole session: a sub-agent's skill can come from the response that started it.
+      resolveSkills(skillFiles)
     }
   }
 

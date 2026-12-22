@@ -1585,6 +1585,19 @@ const migrations: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_claude_claims_claimed_at ON claude_claims(claimed_at);
       `)
     }
+  },
+  {
+    id: '058_claude_skill_names',
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS claude_skill_aliases (alias TEXT PRIMARY KEY, skill TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS claude_task_skills (task TEXT PRIMARY KEY, skill TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS claude_skill_colors (
+          skill TEXT PRIMARY KEY,
+          slot INTEGER NOT NULL UNIQUE CHECK (slot BETWEEN 1 AND 8)
+        );
+      `)
+    }
   }
 ]
 
