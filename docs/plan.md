@@ -31,12 +31,13 @@ Latest security fixes, the agent tree, correct cost, and a cost page that shows 
 
 Claims an agent makes are checked against the real thing, without asking a model.
 
-- Find claims in a session: a pull request opened or merged, commits pushed, checks passed, a page deployed, a file written.
-- Check each one at its source: GitHub, git, the web address, the disk.
-- Give each a result: **confirmed**, **contradicted**, or **couldn't check**. Never count "couldn't check" as success.
-- Main number: how many claims were made, and how many were confirmed. Also cost per confirmed result.
-- Tasks on the board can carry their own checks. A task isn't done until they pass. The AI reviewer's opinion is shown separately.
-- Evaluation scores show "no data" when there is none, or go away.
+- **Done.** Find claims in a session: a pull request opened or merged, issues opened or closed, commits pushed, checks passed, a page deployed, a file written.
+- **Done.** Check each one at its source: GitHub, the web address, the disk.
+- **Done.** Give each a result: **confirmed**, **contradicted**, or **couldn't check**. Never count "couldn't check" as success.
+- **Done.** Main number: how many claims were made, and how many were confirmed.
+- Not done: cost per confirmed result.
+- Not done: tasks on the board can carry their own checks. A task isn't done until they pass. The AI reviewer's opinion is shown separately.
+- Not done: evaluation scores show "no data" when there is none, or go away.
 
 **Limits:** it finds only the kinds of claims it knows. The first version covers GitHub and git.
 

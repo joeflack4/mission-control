@@ -8,6 +8,9 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 
 | Area | Notes |
 |---|---|
+| Claims | Finds statements in Claude Code sessions that something is finished (pull requests, issues, commits, checks, pages, files) and, when you ask, checks them against GitHub, the web page or the disk. It misses claims worded in other ways, and a page that loads or a file that exists doesn't prove what's in it |
+| Agent Tree | Shows Claude Code sessions and their sub-agents on this computer, with status, tokens and estimated cost |
+| Claude Code cost | A view on the Cost Tracker page shows cost by day, model, project and session, at API list prices. Added in [#29](https://github.com/joeflack4/mission-control/pull/29) |
 | Session list and chat view | Finds Claude Code and Codex sessions, and shows which are active |
 | Office | Shows active sessions as a crew |
 | System monitor | CPU, memory, disk, processes |
@@ -15,13 +18,13 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 | Task dispatch | Starts the `claude` command for assigned tasks. It can limit tools and spending for the runs it starts itself |
 | Schedules | Lists the app's own 12 background jobs |
 | Security scan | Real checks of the computer and the app's settings |
+| Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control/pull/15) |
 | Sign-in, roles, audit trail, settings | Work. The audit trail covers actions in the app, not what agents do |
 
 ## Works, but is wrong or incomplete
 
 | Area | Problem |
 |---|---|
-| Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control/pull/15) |
 | Skills | Reads `~/.codex/skills` and `~/.agents/skills`, but not `~/.claude/skills` |
 | AI reviewer ("Aegis") | It's given the task and the agent's own account of the work, and nothing tells it to check. In one test it did look on disk and caught a false claim, because it runs as a full Claude Code session with your permissions. Through a direct API or the gateway it may have no way to look |
 | Several open tabs | With about six tabs open in one browser, pages stop loading |
@@ -32,7 +35,7 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 |---|---|
 | Evaluation scores | An agent that has done nothing scores 100% on every measure. The page that should show the scores asks for them without naming an agent, so it always gets an error. Test sets can be saved, but nothing runs them |
 | Agent trust, tool audit, tool reliability | They read a log of tool calls that nothing writes |
-| Cost Tracker | Showed $0.00. It reads a table that Claude Code sessions never fill |
+| Cost Tracker, outside the Claude Code view | The other views read a table that Claude Code sessions never fill, so they show $0.00 for them |
 
 ## Needs OpenClaw
 
