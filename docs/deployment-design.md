@@ -4,30 +4,35 @@
 
 ## In short
 
-One hub collects a small summary from each computer, in two stages:
+Joe uses two kinds of copies of the same app:
 
-1. **First, on one of Joe's computers,** reachable only over a private network ([#36](https://github.com/joeflack4/mission-control/issues/36)).
-2. **Then a web version behind a sign-in,** which Joe can open from anywhere ([#43](https://github.com/joeflack4/mission-control/issues/43)).
+- **A local dashboard on each computer.** It works by itself, also offline.
+- **A web version behind a sign-in,** which shows every computer in one place. Each local dashboard sends it updates through an API ([#48](https://github.com/joeflack4/mission-control/issues/48)).
 
-Each computer keeps its own dashboard, which also works offline. The hub never connects to the computers and can't run anything on them.
+Two steps, in this order:
+
+1. **The Mac's dashboard over a private network** ([#36](https://github.com/joeflack4/mission-control/issues/36)), then the PC and phone ([#47](https://github.com/joeflack4/mission-control/issues/47)). This opens the Mac's dashboard on other devices, with nothing on the internet.
+2. **The web version** ([#43](https://github.com/joeflack4/mission-control/issues/43)).
+
+The web version never connects to the computers and can't run anything on them.
 
 ## Parts
 
 ```
- Mac: dashboard + collector ──┐
-                              ├── HTTPS ──> hub (app + SQLite) <── sign-in <── Joe's browser or phone
- PC:  dashboard + collector ──┘
+ Mac: local dashboard ──┐
+                        ├── HTTPS, outgoing only ──> web version (app + SQLite) <── sign-in <── Joe's browser
+ PC:  local dashboard ──┘
 ```
 
-- **Collector:** the script from Joe's [skill-costs](https://github.com/joeflack4/skill-costs), extended. It already runs on macOS, Windows and Linux with only Python, sends only what changed, keeps its key in the system's secure storage, and only makes outgoing connections. The hub accepts the same format, so a computer that already runs it only needs the new address and a new key.
-  - **It sends usage now:** one record for each response, with its ID. The hub stores an ID once, so a response reported by two computers counts once.
-  - **To add:** the list of sessions with their status, and claim results. Status needs to be sent about every minute; usage can stay at every 10 minutes.
-  - **One risk:** the app reads transcripts with its own code, in another language. Both must pass the same set of test transcripts, or their totals will drift apart.
-- **Hub:** this app in a "hub mode" that turns off everything that can run commands.
-- **Staying in sync:** computers send, and the hub shows. After a break, a collector sends everything it hasn't sent yet. Every response, session and claim has its own ID, so sending one twice changes nothing.
-- **Changes made by hand** (joined skill names, a sentence marked "Not a claim") belong to one dashboard and don't sync at first. If that gets in the way, computers can send them too.
-- **Offline computers:** the hub keeps the last report and shows when it arrived. After 5 minutes the computer is marked offline.
-- **Off switch across computers:** the collector also downloads the rules file from step 3 of the plan. The strictest rule wins, so the hub can stop agents but never loosen a computer's own rules.
+- **Sync in the local dashboard:** the app already reads the transcripts, so it also sends the updates. It connects out to the web version, so no computer needs an open port, and no tunnel such as ngrok.
+  - **By hand or by itself:** a "Sync now" button, and automatic sync every few minutes. Both are off until Joe sets them up.
+  - **What it sends:** only what changed. It can show exactly what that would be.
+- **Computers without the app:** the script from Joe's [skill-costs](https://github.com/joeflack4/skill-costs) sends usage only, and needs nothing but Python. The web version can accept its format later. It reads transcripts with its own code, so both must pass the same test transcripts, or their totals will drift apart.
+- **Web version:** this app in a "hub mode" that turns off everything that can run commands.
+- **Staying in sync:** computers send, and the web version shows. After a break, a computer sends everything it hasn't sent yet. Every response, session and claim has its own ID, so sending one twice changes nothing.
+- **Changes made by hand** (joined skill names, a sentence marked "Not a claim") belong to one dashboard and don't sync at first.
+- **Offline computers:** the web version keeps the last report and shows when it arrived. After 5 minutes the computer is marked offline.
+- **Off switch across computers:** each computer can also fetch the rules file from step 3 of the plan. The strictest rule wins, so the web version can stop agents but never loosen a computer's own rules.
 
 ## What leaves each computer
 
@@ -41,50 +46,54 @@ Each computer keeps its own dashboard, which also works offline. The hub never c
 
 Titles are included by Joe's decision. They can still hold private details, so [#37](https://github.com/joeflack4/mission-control/issues/37) lists how they could leak, and adds a setting to leave them out for chosen projects.
 
-The collector can print exactly what it would send. The hub refuses any field that isn't on the list.
+The web version refuses any field that isn't on the list.
 
-## Stage 1: one computer, private network
+## Step 1: the Mac over a private network
 
-The hub runs on the Mac or the PC. The other computer and the phone reach it over [Tailscale](https://tailscale.com/pricing), which is free for up to 6 users and for non-commercial use.
+The Mac's dashboard stays on the Mac. [Tailscale](https://tailscale.com/pricing) lets Joe's other devices open it. It's free for up to 6 users, for non-commercial use.
 
-- **Cost:** $0. No data leaves Joe's own devices.
-- **Catch:** it can't be opened while that computer sleeps. The other computer catches up afterwards.
+- **What it adds:** nothing on the Mac alone. It becomes useful when the PC or phone joins.
+- **Catch:** it can't be opened while the Mac sleeps.
 - **Who can open it:** only devices signed in to Joe's Tailscale network, and then only with the app's own sign-in. Tailscale's public sharing (Funnel) stays off.
+- **Before turning it on:** create the admin account, because the setup page lets whoever opens it first create one. Turn off task dispatch and the AI reviewer ([#21](https://github.com/joeflack4/mission-control/issues/21)).
 
-## Stage 2: web version behind a sign-in
+## Step 2: web version behind a sign-in
 
 The app needs SQLite on a lasting disk and runs jobs all the time, so it needs a machine that stays on.
 
 | Where it runs | Cost a month | Notes |
 |---|---|---|
-| **Small Google virtual machine** (suggested) | About $0 to $12 | Same app and same database file as stage 1. One more machine to update |
+| **Small Google virtual machine** (suggested) | About $0 to $12 | The same app. One more machine to update |
 | Cloud Run + Postgres | About $47, if it's always on | Managed, but moving the app to Postgres is a large change |
 
 The sign-in is checked **in front of** the app, so a flaw in the app's own sign-in doesn't expose it. The app's own sign-in stays on behind it.
 
 | Sign-in in front | Cost a month | Notes |
 |---|---|---|
-| **Cloudflare Access + Tunnel** (suggested) | [$0 for up to 50 users](https://www.cloudflare.com/plans/zero-trust-services/) | The machine only connects outward, so it needs no open port. Collectors get through with [their own tokens](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/). Cloudflare decrypts the traffic on the way, so it could see titles. Needs a Cloudflare account, and probably a domain managed there: not confirmed |
+| **Cloudflare Access + Tunnel** | [$0 for up to 50 users](https://www.cloudflare.com/plans/zero-trust-services/) | The machine only connects outward, so it needs no open port. Computers get through with [their own tokens](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/). Cloudflare can see the traffic, titles included. Needs an account with [payment details](https://developers.cloudflare.com/cloudflare-one/setup/), and a [domain whose name servers are moved to Cloudflare](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) |
+| Tailscale only | $0 | No public address at all. It opens only on devices that have Tailscale |
 | Google Identity-Aware Proxy | About $18, for the [load balancer](https://cloud.google.com/load-balancing/pricing) it needs in front of a virtual machine | Stays within Google Cloud. The app's port must be closed to everything else, or the sign-in can be bypassed |
+
+The choice is in [#46](https://github.com/joeflack4/mission-control/issues/46). Don't move the name servers of a domain that already runs short links or other sites without checking those first.
 
 Cost notes:
 
 - Google's [free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) includes one e2-micro machine and 30 GB of standard disk in some US regions. Whether 1 GB of memory is enough hasn't been tested. The app used about 310 MB here.
 - The next size up, e2-small, is about $12 a month according to a third-party price list. Check Google's calculator first, including the charge for an external address.
 
-**Computers in both stages:** each collector has its own key. It can send reports and, once the off switch exists, fetch the rules file. It can't read any other data, and it can be cancelled on its own.
+**Keys:** each computer has its own key for the web version. It can send updates and, once the off switch exists, fetch the rules file. It can't read any other data, and it can be cancelled on its own.
 
 ## Security review
 
-Needed in full before the web version goes online. Stage 1 needs everything except the web version's items.
+Needed in full before the web version goes online. Step 1 needs the items about sign-in, network and packages.
 
 The original had nine published security advisories in December 2026, all fixed in 2.4.0 and 2.4.1. Treat it as young code.
 
 - [ ] Hub mode refuses dispatch, web terminal, gateway control, runtime installs, skill edits and file browsing. A test checks every route that can run a command or write a file.
-- [ ] A collector key gets a refusal on every route except reports and rules.
-- [ ] Reports have a size limit, a rate limit and a fixed list of fields. Text is shown as text, never as HTML.
+- [ ] A computer's key gets a refusal on every route except updates and rules.
+- [ ] Updates have a size limit, a rate limit and a fixed list of fields. Text is shown as text, never as HTML.
 - [ ] The app listens only on the machine itself, and only Tailscale or the front sign-in passes requests to it. Checked from outside.
-- [ ] Web version: every address, including the one for reports, is refused without the front sign-in or a collector's token. Only Joe's account gets in.
+- [ ] Web version: every address, including the one for updates, is refused without the front sign-in or a computer's token. Only Joe's account gets in.
 - [ ] Keys are in files only their owner can read, never in the repo or logs.
 - [ ] No known high-risk problems in the packages used.
 - [ ] Nightly backup, encrypted, and a restore that was actually tried.
@@ -93,22 +102,22 @@ The original had nine published security advisories in December 2026, all fixed 
 
 ## Build order
 
-1. The report route, accepting what the skill-costs collector sends. Tested with two made-up computers on one machine.
-2. Cost per skill across computers, compared with the skill-costs dashboard on the same data.
-3. Session status and claim results in the collector.
+1. The Mac over Tailscale, then the PC and phone.
+2. The sync: a route that receives updates, and a local dashboard that sends them. Tested with made-up data, with every copy on one machine.
+3. Session status, claims and cost per skill for each computer. Compared with each local dashboard.
 4. Hub mode and its tests.
-5. Security review for stage 1, then the Mac and PC over the private network.
-6. The front sign-in, tested with made-up data only.
-7. Full security review, then the web version with real data.
+5. The front sign-in, tested with made-up data only.
+6. Full security review, then the web version with real data.
 
 ## Decided
 
 | Question | Decision, 2026-12-21 |
 |---|---|
-| Where to start | One of Joe's computers, over a private network. Then a web version behind a sign-in |
+| Where to start | The Mac, over a private network. Then a web version behind a sign-in |
+| Local or web | Both. Each local dashboard sends updates to the web version through an API, by hand or by itself |
 | Session titles | May be sent |
 
 ## Still open
 
-1. Which computer hosts stage 1, and is Tailscale fine on both computers and the phone? [#36](https://github.com/joeflack4/mission-control/issues/36)
-2. Which machine and which front sign-in for the web version? [#43](https://github.com/joeflack4/mission-control/issues/43)
+1. Which sign-in goes in front of the web version? [#46](https://github.com/joeflack4/mission-control/issues/46)
+2. Which machine runs it? [#43](https://github.com/joeflack4/mission-control/issues/43)
