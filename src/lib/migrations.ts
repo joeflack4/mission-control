@@ -1550,6 +1550,18 @@ const migrations: Migration[] = [
         db.exec(`ALTER TABLE agents ADD COLUMN claude_base_session_created_at TEXT DEFAULT NULL`)
       }
     }
+  },
+  {
+    id: '056_claude_session_cost_detail',
+    up(db: Database.Database) {
+      const cols = db.prepare(`PRAGMA table_info(claude_sessions)`).all() as Array<{ name: string }>
+      if (!cols.some(c => c.name === 'subagent_cost')) {
+        db.exec(`ALTER TABLE claude_sessions ADD COLUMN subagent_cost REAL NOT NULL DEFAULT 0`)
+      }
+      if (!cols.some(c => c.name === 'unpriced_tokens')) {
+        db.exec(`ALTER TABLE claude_sessions ADD COLUMN unpriced_tokens INTEGER NOT NULL DEFAULT 0`)
+      }
+    }
   }
 ]
 
