@@ -8,7 +8,7 @@ import { useMissionControl } from '@/store'
 import { createClientLogger } from '@/lib/client-logger'
 import { apiFetch, ApiError } from '@/lib/api-client'
 import { ClaudeCostView } from './claude-cost-view'
-import type { ClaudeUsageReport, UsagePeriod } from '@/lib/claude-usage-report'
+import type { ClaudeUsageReport, RunMode, UsagePeriod } from '@/lib/claude-usage-report'
 import {
   PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, BarChart, Bar,
@@ -103,6 +103,8 @@ export function CostTrackerPanel() {
   const [claudeDays, setClaudeDays] = useState<UsagePeriod>(30)
   const [claudeReport, setClaudeReport] = useState<ClaudeUsageReport | null>(null)
   const [claudeFailed, setClaudeFailed] = useState(false)
+  // Whether a scheduled run counts wholly toward one skill.
+  const [claudeRuns, setClaudeRuns] = useState<RunMode>('whole')
   // Strict workspaces may not read local Claude Code sessions.
   const [claudeDenied, setClaudeDenied] = useState(false)
   const [timeframe, setTimeframe] = useState<Timeframe>('day')
@@ -189,7 +191,7 @@ export function CostTrackerPanel() {
   const loadClaude = useCallback(async () => {
     const request = ++claudeRequest.current
     try {
-      const report = await apiFetch<ClaudeUsageReport>(`/api/claude/usage?days=${claudeDays}`)
+      const report = await apiFetch<ClaudeUsageReport>(`/api/claude/usage?days=${claudeDays}&runs=${claudeRuns}`)
       if (request !== claudeRequest.current) return
       setClaudeReport(report)
       setClaudeFailed(false)
@@ -198,7 +200,7 @@ export function CostTrackerPanel() {
       log.error('Failed to load Claude Code cost:', err)
       setClaudeFailed(true)
     }
-  }, [claudeDays])
+  }, [claudeDays, claudeRuns])
 
   useEffect(() => { loadData() }, [loadData])
   useEffect(() => {
@@ -290,7 +292,10 @@ export function CostTrackerPanel() {
       </div>
 
       {view === 'claude' ? (
-        <ClaudeCostView report={claudeReport} failed={claudeFailed} onRetry={loadClaude} />
+        <ClaudeCostView
+          report={claudeReport} failed={claudeFailed} onRetry={loadClaude}
+          runs={claudeRuns} onRunsChange={setClaudeRuns}
+        />
       ) : view === null || (isLoading && !usageStats) ? (
         <Loader variant="panel" label={t('loadingCostData')} />
       ) : view === 'overview' ? (
