@@ -27,7 +27,17 @@ export interface TranscriptUsage {
   /** Session this file belongs to (for a sub-agent file, the session that started it). */
   sessionId: string
   subagent: boolean
+  /** Last part of the session's working directory. */
+  project?: string
   records: UsageRecord[]
+}
+
+/** One response, with the session it is charged to. */
+export interface ChargedResponse {
+  sessionId: string
+  subagent: boolean
+  project: string
+  record: UsageRecord
 }
 
 export interface UsageTotals {
@@ -84,7 +94,7 @@ function addRecord(totals: UsageTotals, record: UsageRecord): void {
 }
 
 /** Charge every response to exactly one session. */
-export function attributeUsage(files: TranscriptUsage[]): Map<string, SessionUsage> {
+export function chargeResponses(files: TranscriptUsage[]): ChargedResponse[] {
   const charged = new Map<string, { file: TranscriptUsage; record: UsageRecord; original: boolean }>()
 
   for (const file of files) {
@@ -98,14 +108,24 @@ export function attributeUsage(files: TranscriptUsage[]): Map<string, SessionUsa
     }
   }
 
+  return Array.from(charged.values(), ({ file, record }) => ({
+    sessionId: file.sessionId,
+    subagent: file.subagent,
+    project: file.project ?? '',
+    record,
+  }))
+}
+
+/** Per-session totals of the charged responses. */
+export function attributeUsage(files: TranscriptUsage[]): Map<string, SessionUsage> {
   const sessions = new Map<string, SessionUsage>()
-  for (const { file, record } of charged.values()) {
-    let session = sessions.get(file.sessionId)
+  for (const { sessionId, subagent, record } of chargeResponses(files)) {
+    let session = sessions.get(sessionId)
     if (!session) {
       session = { own: emptyTotals(), subagents: emptyTotals() }
-      sessions.set(file.sessionId, session)
+      sessions.set(sessionId, session)
     }
-    addRecord(file.subagent ? session.subagents : session.own, record)
+    addRecord(subagent ? session.subagents : session.own, record)
   }
   return sessions
 }

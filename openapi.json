@@ -3088,6 +3088,113 @@
         }
       }
     },
+    "/api/claude/usage": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Claude Code cost by day, model, project and session",
+        "description": "Costs are USD at API list prices. Days are calendar days in the server's time zone. No prompts or message text are returned.",
+        "operationId": "getClaudeUsage",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                0,
+                1,
+                7,
+                30
+              ],
+              "default": 30
+            },
+            "description": "Calendar days up to today; 0 is all time."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Totals plus byDay, byModel, byProject and topSessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "cost": {
+                          "type": "number"
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "cacheReadTokens": {
+                          "type": "number"
+                        },
+                        "cacheWriteTokens": {
+                          "type": "number"
+                        },
+                        "responses": {
+                          "type": "number"
+                        },
+                        "subagentCost": {
+                          "type": "number"
+                        },
+                        "unpricedTokens": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "byDay": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "byModel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "byProject": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "topSessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid days value"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Unavailable in strict workspaces"
+          }
+        }
+      }
+    },
     "/api/cleanup": {
       "get": {
         "tags": ["Admin"],
