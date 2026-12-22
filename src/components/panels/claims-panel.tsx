@@ -65,6 +65,9 @@ export function ClaimsPanel() {
   const [loadError, setLoadError] = useState<'failed' | 'forbidden' | null>(null)
   const [actionError, setActionError] = useState<'checkFailed' | 'changeFailed' | null>(null)
   const hiddenToggle = useRef<HTMLButtonElement>(null)
+  // Bumped when a row leaves the list, so the keyboard gets somewhere to be.
+  const [rowMoved, setRowMoved] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
 
   // A slower, older request must not overwrite the period picked after it.
   const latest = useRef(0)
@@ -87,6 +90,11 @@ export function ClaimsPanel() {
     daysRef.current = days
     load()
   }, [days, load])
+
+  // After the new list is on screen: the toggle may only just have appeared, or gone.
+  useEffect(() => {
+    if (rowMoved > 0) (hiddenToggle.current ?? heading.current)?.focus()
+  }, [rowMoved])
 
   const post = (body: object) => apiFetch('/api/claude/claims', {
     method: 'POST',
@@ -114,8 +122,7 @@ export function ClaimsPanel() {
       setActionError('changeFailed')
     }
     await load()
-    // The row has left the list, so give the keyboard somewhere to be.
-    hiddenToggle.current?.focus()
+    setRowMoved(count => count + 1)
   }
 
   const summary = data?.summary
@@ -139,7 +146,7 @@ export function ClaimsPanel() {
   return (
     <div className="p-4 space-y-4 max-w-5xl">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">{t('title')}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-foreground">{t('title')}</h2>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
 
