@@ -13,6 +13,7 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 | Claude Code cost | A view on the Cost Tracker page shows cost by day, model, project and session, at API list prices. Added in [#29](https://github.com/joeflack4/mission-control/pull/29) |
 | Cost per skill | The same view splits the cost by Claude Code skill, in total and per day, and lets you join renamed skills. This computer only. The response in which Claude decides to use a skill counts as "No skill" except in scheduled runs, and a skill used late in a long conversation looks dearer |
 | Session list and chat view | Finds Claude Code and Codex sessions, and shows which are active |
+| Sync between copies | A computer's dashboard can send usage, session titles and claim results to one other copy, by hand or every few minutes, and the Computers page there shows each computer. Off until set up. **Tested on one computer only, with made-up data. Nothing is online** ([#48](https://github.com/joeflack4/mission-control/issues/48)) |
 | Office | Shows active sessions as a crew |
 | System monitor | CPU, memory, disk, processes |
 | Task board, agents, webhooks, alert rules | The pages and their API work. They hold only what you or an agent put in them |
