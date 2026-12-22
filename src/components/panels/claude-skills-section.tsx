@@ -158,7 +158,7 @@ function CostPerDay({ report, parts, keyOf }: {
               tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
               tickLine={false} axisLine={false}
             />
-            <Tooltip cursor={{ fill: 'hsl(var(--secondary))' }} content={props => <DayTooltip {...props} parts={parts} />} />
+            <Tooltip cursor={{ fill: 'hsl(var(--secondary))', stroke: 'none' }} content={props => <DayTooltip {...props} parts={parts} />} />
             {parts.map(part => (
               <Bar
                 key={part.key} dataKey={part.key} stackId="skills" fill={part.color} maxBarSize={24}
@@ -199,17 +199,21 @@ function SkillTable({ skills }: { skills: SkillUsage[] }) {
   const locale = useLocale()
   const t = useTranslations('costTracker.claude.skills')
   const tClaude = useTranslations('costTracker.claude')
-  const cell = 'py-2 ps-2 sm:ps-4 text-end tabular-nums align-top whitespace-nowrap'
+  const cell = 'py-2 ps-3 sm:ps-4 text-end tabular-nums align-top whitespace-nowrap'
+  // On a phone there's only room for three columns; the other two go under the name.
+  const wide = 'hidden sm:table-cell'
+  const day = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric' }) : '–'
 
   return (
-    <table className="w-full text-xs sm:text-sm">
+    <table className="w-full text-sm">
       <thead>
         <tr className="border-b border-border text-xs text-muted-foreground">
           <th className="py-2 text-start font-medium">{t('skill')}</th>
-          <th className="py-2 ps-2 sm:ps-4 text-end font-medium">{tClaude('cost')}</th>
-          <th className="py-2 ps-2 sm:ps-4 text-end font-medium">{t('share')}</th>
-          <th className="py-2 ps-2 sm:ps-4 text-end font-medium [overflow-wrap:anywhere]">{tClaude('responses')}</th>
-          <th className="py-2 ps-2 sm:ps-4 text-end font-medium">{t('lastUsed')}</th>
+          <th className="py-2 ps-3 sm:ps-4 text-end font-medium">{tClaude('cost')}</th>
+          <th className="py-2 ps-3 sm:ps-4 text-end font-medium">{t('share')}</th>
+          <th className={`py-2 ps-4 text-end font-medium ${wide}`}>{tClaude('responses')}</th>
+          <th className={`py-2 ps-4 text-end font-medium ${wide}`}>{t('lastUsed')}</th>
         </tr>
       </thead>
       <tbody>
@@ -220,15 +224,14 @@ function SkillTable({ skills }: { skills: SkillUsage[] }) {
                 <Swatch color={colorOf(skill)} />
                 <span className="min-w-0 [overflow-wrap:anywhere]">{skill.skill ?? t('noSkill')}</span>
               </span>
+              <span className="mt-0.5 block ps-[18px] text-xs text-muted-foreground sm:hidden">
+                {tClaude('responses')}: {formatCount(locale, skill.responses)} · {t('lastUsed')}: {day(skill.lastUsed)}
+              </span>
             </td>
             <td className={`${cell} font-medium text-foreground`}>{formatUsd(locale, skill.cost)}</td>
             <td className={`${cell} text-muted-foreground`}>{percent(locale, skill.share)}</td>
-            <td className={`${cell} text-muted-foreground`}>{formatCount(locale, skill.responses)}</td>
-            <td className={`${cell} text-muted-foreground`}>
-              {skill.lastUsed
-                ? new Date(skill.lastUsed).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-                : '–'}
-            </td>
+            <td className={`${cell} text-muted-foreground ${wide}`}>{formatCount(locale, skill.responses)}</td>
+            <td className={`${cell} text-muted-foreground ${wide}`}>{day(skill.lastUsed)}</td>
           </tr>
         ))}
       </tbody>
