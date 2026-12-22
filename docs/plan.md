@@ -48,12 +48,12 @@ Claims an agent makes are checked against the real thing, without asking a model
 
 What each Claude Code skill costs. This moves here from [skill-costs](https://github.com/joeflack4/skill-costs), Joe's own project, which already does it. Its rules and tests are the starting point.
 
-- **First, on one computer:** a view on the cost page with the total, a split by skill, and cost per day. It uses the same counting as the rest of the page, so the totals agree.
-- **Which skill a response belongs to:** the label Claude Code records, or else the skill a sub-agent loaded, or else the skill that started the sub-agent. The rest is "No skill".
-- **Scheduled runs:** the whole run counts toward the skill it exists to run, with a switch to count only the skill's own responses.
-- **Renamed skills:** two names can be joined, for past use too.
-- **Prices with dates:** when a price changes, older use keeps its old price.
-- **Then, across computers:** comes with step 4. Each response counts once, even when two computers report it, and each skill can be split by computer.
+- **Done. First, on one computer:** a view on the cost page with the total, a split by skill, and cost per day. It uses the same counting as the rest of the page, so the totals agree.
+- **Done. Which skill a response belongs to:** the label Claude Code records, or else the skill a sub-agent loaded, or else the skill that started the sub-agent. The rest is "No skill".
+- **Done. Scheduled runs:** the whole run counts toward the skill it exists to run, with a switch to count only the skill's own responses.
+- **Done. Renamed skills:** two names can be joined, for past use too.
+- **Done. Prices with dates:** when a price changes, older use keeps its old price.
+- **Not done. Then, across computers:** comes with step 4. Each response counts once, even when two computers report it, and each skill can be split by computer.
 
 **Limits:** the response in which Claude decides to use a skill counts as "No skill", except in scheduled runs. A skill used late in a long conversation looks dearer, because each response re-reads the conversation.
 
