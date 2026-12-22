@@ -33,6 +33,8 @@ export interface HierarchyNode {
   name: string
   /** Untruncated source of `name` (for tooltips). */
   fullName: string
+  /** A title someone set (custom title or agent name), never taken from a prompt. Sessions only. */
+  explicitTitle: string | null
   sessionId: string
   project: string | null
   gitBranch: string | null
@@ -469,6 +471,7 @@ function buildNode(
     ...base,
     name: base.id,
     fullName: base.id,
+    explicitTitle: null,
     project: parsed.project,
     gitBranch: parsed.gitBranch,
     model: parsed.model,
@@ -539,7 +542,8 @@ export async function scanClaudeHierarchy(options: HierarchyOptions = {}): Promi
     addUsage(root, chargedTo(main.sidechainRecords))
     const titleFile = readJson(path.join(files.dir, 'custom-title.json'))
     const titleFromFile = typeof titleFile?.customTitle === 'string' ? titleFile.customTitle : null
-    setName(root, main.customTitle || titleFromFile || main.firstPrompt || sessionId)
+    root.explicitTitle = main.customTitle || titleFromFile
+    setName(root, root.explicitTitle || main.firstPrompt || sessionId)
 
     const shown = new Map<string, { node: HierarchyNode; parsed: ParsedFile; meta: Record<string, any> | null }>()
     for (const [agentId, parsed] of subs) {
