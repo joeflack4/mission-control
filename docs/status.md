@@ -1,0 +1,44 @@
+# What works today
+
+Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and real Claude Code sessions. No OpenClaw gateway was installed. The project's own checks passed: lint, types and 1,736 unit tests.
+
+"Works" means it was seen working. "Empty" means the page opens, but nothing in a Claude Code setup fills it.
+
+## Works
+
+| Area | Notes |
+|---|---|
+| Session list and chat view | Finds Claude Code and Codex sessions, and shows which are active |
+| Office | Shows active sessions as a crew |
+| System monitor | CPU, memory, disk, processes |
+| Task board, agents, webhooks, alert rules | The pages and their API work. They hold only what you or an agent put in them |
+| Task dispatch | Starts the `claude` command for assigned tasks. It can limit tools and spending for the runs it starts itself |
+| Schedules | Lists the app's own 12 background jobs |
+| Security scan | Real checks of the computer and the app's settings |
+| Sign-in, roles, audit trail, settings | Work. The audit trail covers actions in the app, not what agents do |
+
+## Works, but is wrong or incomplete
+
+| Area | Problem |
+|---|---|
+| Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control/pull/15) |
+| Skills | Reads `~/.codex/skills` and `~/.agents/skills`, but not `~/.claude/skills` |
+| AI reviewer ("Aegis") | It's given the task and the agent's own account of the work, and nothing tells it to check. In one test it did look on disk and caught a false claim, because it runs as a full Claude Code session with your permissions. Through a direct API or the gateway it may have no way to look |
+| Several open tabs | With about six tabs open in one browser, pages stop loading |
+
+## Only a screen
+
+| Area | Why |
+|---|---|
+| Evaluation scores | An agent that has done nothing scores 100% on every measure. The page that should show the scores asks for them without naming an agent, so it always gets an error. Test sets can be saved, but nothing runs them |
+| Agent trust, tool audit, tool reliability | They read a log of tool calls that nothing writes |
+| Cost Tracker | Showed $0.00. It reads a table that Claude Code sessions never fill |
+
+## Needs OpenClaw
+
+Pausing or stopping a session, approving commands, channels, nodes and logs all go through the OpenClaw gateway. For a Claude Code session, the stop button returns an error.
+
+## Worth knowing before you use it
+
+- **It can start agents by itself.** Task dispatch and the AI reviewer are on by default. A task assigned to an agent starts `claude` within about a minute, with your own settings and permissions. Turn both off in Settings unless you want that.
+- **It listens on every network interface** when started with `pnpm start`. Set `MC_BIND_HOST=127.0.0.1` and use `pnpm start:standalone`.

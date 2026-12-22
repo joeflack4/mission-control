@@ -19,6 +19,14 @@ It works with OpenClaw, Claude Code, Codex, and other runtimes - it is not part 
 
 </div>
 
+## About this fork
+
+This is [Joe Flack](https://github.com/joeflack4)'s fork of [Mission Control by Builderz Labs](https://github.com/builderz-labs/mission-control). Builderz Labs wrote the app. The fork is not endorsed by them.
+
+This fork is adding what's needed to run Claude Code agents on several computers, control what they may do, and check what they say they did. The [plan](docs/plan.md) lists what is added and who made what. [What works today](docs/status.md) is a tested list.
+
+The rest of this README is the original project's.
+
 > [!WARNING]
 > Mission Control is alpha software. APIs, schemas, and configuration may change between
 > releases. Read the [security guidance](#security-boundary) before exposing it to a network.
