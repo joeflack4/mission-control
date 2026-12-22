@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Loader } from '@/components/ui/loader'
 import { useMissionControl } from '@/store'
 import { createClientLogger } from '@/lib/client-logger'
-import { apiFetch } from '@/lib/api-client'
+import { apiFetch, ApiError } from '@/lib/api-client'
+import { ClaudeCostView } from './claude-cost-view'
+import type { ClaudeUsageReport, UsagePeriod } from '@/lib/claude-usage-report'
 import {
   PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, BarChart, Bar,
@@ -85,7 +87,7 @@ const formatCost = (cost: number) => '$' + cost.toFixed(4)
 
 const getModelDisplayName = (name: string) => name.split('/').pop() || name
 
-type View = 'overview' | 'agents' | 'sessions' | 'tasks'
+type View = 'claude' | 'overview' | 'agents' | 'sessions' | 'tasks'
 type Timeframe = 'hour' | 'day' | 'week' | 'month'
 
 // ── Main Component ──────────────────────────────────
@@ -94,7 +96,15 @@ export function CostTrackerPanel() {
   const t = useTranslations('costTracker')
   const { sessions } = useMissionControl()
 
-  const [view, setView] = useState<View>('overview')
+  // Null until the first Claude Code check decides which view opens by default.
+  const [chosenView, setView] = useState<View | null>(null)
+  const [defaultView, setDefaultView] = useState<View | null>(null)
+  const view = chosenView ?? defaultView
+  const [claudeDays, setClaudeDays] = useState<UsagePeriod>(30)
+  const [claudeReport, setClaudeReport] = useState<ClaudeUsageReport | null>(null)
+  const [claudeFailed, setClaudeFailed] = useState(false)
+  // Strict workspaces may not read local Claude Code sessions.
+  const [claudeDenied, setClaudeDenied] = useState(false)
   const [timeframe, setTimeframe] = useState<Timeframe>('day')
   const [chartMode, setChartMode] = useState<'incremental' | 'cumulative'>('incremental')
   const [isLoading, setIsLoading] = useState(false)
@@ -158,11 +168,49 @@ export function CostTrackerPanel() {
     }
   }, [timeframe, usageStats])
 
+  // Claude Code is the default when nothing else has recorded usage and it has some.
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      apiFetch<UsageStats>('/api/tokens?action=stats&timeframe=all'),
+      apiFetch<ClaudeUsageReport>('/api/claude/usage?days=0'),
+    ]).then(([tokenStats, claude]) => {
+      if (!cancelled) setDefaultView(tokenStats.recordCount === 0 && claude.totals.responses > 0 ? 'claude' : 'overview')
+    }).catch((err) => {
+      if (cancelled) return
+      if (err instanceof ApiError && err.code === 'FORBIDDEN') setClaudeDenied(true)
+      setDefaultView('overview')
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  // A slower, older request must not overwrite the period picked after it.
+  const claudeRequest = useRef(0)
+  const loadClaude = useCallback(async () => {
+    const request = ++claudeRequest.current
+    try {
+      const report = await apiFetch<ClaudeUsageReport>(`/api/claude/usage?days=${claudeDays}`)
+      if (request !== claudeRequest.current) return
+      setClaudeReport(report)
+      setClaudeFailed(false)
+    } catch (err) {
+      if (request !== claudeRequest.current) return
+      log.error('Failed to load Claude Code cost:', err)
+      setClaudeFailed(true)
+    }
+  }, [claudeDays])
+
   useEffect(() => { loadData() }, [loadData])
   useEffect(() => {
     refreshTimer.current = setInterval(loadData, 30_000)
     return () => { if (refreshTimer.current) clearInterval(refreshTimer.current) }
   }, [loadData])
+  useEffect(() => {
+    if (view !== 'claude') return
+    loadClaude()
+    const timer = setInterval(loadClaude, 30_000)
+    return () => clearInterval(timer)
+  }, [view, loadClaude])
   useEffect(() => { if (view === 'sessions') loadSessionCosts() }, [view, loadSessionCosts])
 
   const exportData = async (format: 'json' | 'csv') => {
@@ -209,7 +257,7 @@ export function CostTrackerPanel() {
           <div className="flex items-center gap-3">
             {/* View tabs */}
             <div className="flex rounded-lg border border-border overflow-hidden">
-              {(['overview', 'agents', 'sessions', 'tasks'] as const).map(v => (
+              {(['claude', 'overview', 'agents', 'sessions', 'tasks'] as const).filter(v => v !== 'claude' || !claudeDenied).map(v => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
@@ -217,13 +265,21 @@ export function CostTrackerPanel() {
                     view === v ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {v.charAt(0).toUpperCase() + v.slice(1)}
+                  {v === 'claude' ? 'Claude Code' : v.charAt(0).toUpperCase() + v.slice(1)}
                 </button>
               ))}
             </div>
             {/* Timeframe */}
             <div className="flex space-x-1">
-              {(['hour', 'day', 'week', 'month'] as const).map(tf => (
+              {view === 'claude' ? ([1, 7, 30, 0] as const).map(days => (
+                <Button
+                  key={days}
+                  onClick={() => { if (days !== claudeDays) { setClaudeReport(null); setClaudeDays(days) } }}
+                  variant={claudeDays === days ? 'default' : 'secondary'} size="sm"
+                >
+                  {days === 0 ? t('claude.allTime') : days === 1 ? t('claude.today') : t('claude.lastDays', { days })}
+                </Button>
+              )) : (['hour', 'day', 'week', 'month'] as const).map(tf => (
                 <Button key={tf} onClick={() => setTimeframe(tf)} variant={timeframe === tf ? 'default' : 'secondary'} size="sm">
                   {tf.charAt(0).toUpperCase() + tf.slice(1)}
                 </Button>
@@ -233,7 +289,9 @@ export function CostTrackerPanel() {
         </div>
       </div>
 
-      {isLoading && !usageStats ? (
+      {view === 'claude' ? (
+        <ClaudeCostView report={claudeReport} failed={claudeFailed} onRetry={loadClaude} />
+      ) : view === null || (isLoading && !usageStats) ? (
         <Loader variant="panel" label={t('loadingCostData')} />
       ) : view === 'overview' ? (
         <OverviewView
