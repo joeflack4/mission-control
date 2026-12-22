@@ -54,19 +54,18 @@ What each Claude Code skill costs. This moves here from [skill-costs](https://gi
 One small Claude Code hook runs before every tool call, sub-agents included, and reads a rules file on that computer.
 
 - **Off switch:** for one session, one project, one tool, or everything. The next tool call is refused.
-- **Limits:** cost, tool calls and running time per session. Warn first, then stop.
 - **Approval by risk:** most calls pass without a prompt. Risky ones ask (publish, deploy, delete, send, spend). A few are always refused. The aim is few prompts, so people read them.
 - **Record:** every refusal and approval, with the rule and the reason.
 
-**Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. An agent that can edit its own settings could remove the hook, so the app reports any computer where it's missing. Claude Code's documentation doesn't say whether a hook's refusal holds when permission prompts are bypassed. Test that first.
+**Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. A refusal holds [even when permission prompts are bypassed](https://code.claude.com/docs/en/hooks-guide). An agent that can edit its own settings could remove the hook, so the app shows when it's missing. Cloud sessions don't read this computer's settings, so the switch doesn't reach them.
 
 ### 4. Several computers
 
-The local dashboard on each computer sends numbers, names and session titles to one web version. This is the design in [deployment-design.md](deployment-design.md), and it's needed before deploying.
+A cloud server is the bridge. Each computer keeps its own dashboard, sends its updates to the cloud server, and downloads what the others sent. Requests such as "stop" can pass the same way. The design is in [deployment-design.md](deployment-design.md).
 
-### 5. Private deployment
+### 5. Going online
 
-First the Mac's dashboard over a private network, then a web version behind a sign-in. The local dashboards stay, and sync to it. Only Joe can open either. The web version needs a full security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
+The cloud server goes online behind a sign-in that only Joe can pass, after a full security review. Dispatch, the web terminal and anything else that can run commands are off there. The sign-in is its own piece of work: [#46](https://github.com/joeflack4/mission-control/issues/46).
 
 ### 6. Tests from failures
 
@@ -75,6 +74,14 @@ First the Mac's dashboard over a private network, then a web version behind a si
 - Block a change that makes results worse.
 
 **Limits:** each run costs money, so sets stay small. A few cases can't prove a small difference.
+
+### 7. Platforms and spending limits
+
+For agents outside Claude Code, such as open models from other services.
+
+- **Platforms:** group agents and costs by where they run and how they're billed ([#53](https://github.com/joeflack4/mission-control/issues/53)).
+- **Real costs:** read usage from those services, and keep billed amounts apart from estimates ([#54](https://github.com/joeflack4/mission-control/issues/54)).
+- **Limits:** a monthly limit for each platform. Claude Code runs on a subscription, so it gets cost reports and no limit ([#55](https://github.com/joeflack4/mission-control/issues/55)).
 
 ## Why this order
 
