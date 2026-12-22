@@ -55,6 +55,12 @@ function toSentences(markdown: string): string[] {
     .filter(Boolean)
 }
 
+/** The sentence as people should see it, without code marks and link addresses. */
+function readable(sentence: string): string {
+  const text = sentence.replace(/(\S)\s*<https?:\/\/[^>\s]+>/g, '$1').replace(/`/g, '')
+  return text.length > MAX_SENTENCE ? `${text.slice(0, MAX_SENTENCE - 1)}…` : text
+}
+
 function toClauses(sentence: string): string[] {
   return sentence.split(/;\s+|\s+[—–]\s+|,?\s+but\s+|,\s+(?:and|so|then|which|while)\s+|:\s+(?=[A-Za-z])/i).filter(Boolean)
 }
@@ -176,7 +182,7 @@ export function extractClaims(message: string): ExtractedClaim[] {
             claims.set(key, {
               kind: rule.kind,
               target,
-              sentence: sentence.length > MAX_SENTENCE ? `${sentence.slice(0, MAX_SENTENCE - 1)}…` : sentence,
+              sentence: readable(sentence),
             })
           }
         }
