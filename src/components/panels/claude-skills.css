@@ -1,0 +1,29 @@
+/*
+ * Colours of the skill charts: eight in a fixed order, then greys for "other skills" and
+ * "no skill". Checked with the dataviz palette validator on the light and dark cards.
+ */
+.claude-skills {
+  --skill-1: #257de0;
+  --skill-2: #f47230;
+  --skill-3: #00b894;
+  --skill-4: #f2a600;
+  --skill-5: #ee7fac;
+  --skill-6: #008a17;
+  --skill-7: #6a4ce2;
+  --skill-8: #ec4647;
+  --skill-other: #7d7d85;
+  --skill-none: #c9c9cf;
+}
+
+.dark .claude-skills {
+  --skill-1: #338ced;
+  --skill-2: #e76624;
+  --skill-3: #00a888;
+  --skill-4: #d28e05;
+  --skill-5: #e24d8b;
+  --skill-6: #0aac23;
+  --skill-7: #9887ef;
+  --skill-8: #eb6263;
+  --skill-other: #9aa1ad;
+  --skill-none: #4a5162;
+}

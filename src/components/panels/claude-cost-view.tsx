@@ -4,24 +4,12 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Loader } from '@/components/ui/loader'
 import { Button } from '@/components/ui/button'
-import type { ClaudeUsageReport } from '@/lib/claude-usage-report'
+import type { ClaudeUsageReport, RunMode } from '@/lib/claude-usage-report'
+import { formatCount, formatDay, formatUsd } from './claude-format'
+import { ClaudeSkillsSection } from './claude-skills-section'
 
 /** Rows shown in the model and project lists; the rest are added up as "Other". */
 const MAX_ROWS = 8
-
-function formatUsd(locale: string, usd: number): string {
-  if (usd > 0 && usd < 0.01) return '<$0.01'
-  return '$' + usd.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-const formatCount = (locale: string, value: number) =>
-  value.toLocaleString(locale, { notation: 'compact', maximumFractionDigits: 1 })
-
-/** `YYYY-MM-DD` as a short date, without shifting it into the browser's time zone. */
-function formatDay(locale: string, date: string): string {
-  const [year, month, day] = date.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-}
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
@@ -67,10 +55,12 @@ function CostList({ title, rows }: { title: string; rows: Array<{ key: string; l
   )
 }
 
-export function ClaudeCostView({ report, failed, onRetry }: {
+export function ClaudeCostView({ report, failed, onRetry, runs, onRunsChange }: {
   report: ClaudeUsageReport | null
   failed: boolean
   onRetry: () => void
+  runs: RunMode
+  onRunsChange: (runs: RunMode) => void
 }) {
   const t = useTranslations('costTracker.claude')
   const tPanel = useTranslations('costTracker')
@@ -158,6 +148,8 @@ export function ClaudeCostView({ report, failed, onRetry }: {
               </ResponsiveContainer>
             </div>
           </div>
+
+          <ClaudeSkillsSection report={report} runs={runs} onRunsChange={onRunsChange} onNamesChanged={onRetry} />
 
           <div className="grid lg:grid-cols-2 gap-6">
             <CostList
