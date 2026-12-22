@@ -31,8 +31,10 @@ function fmtUsd(n: number): string {
 }
 
 function costText(node: HierarchyNode): string {
-  if (node.unpricedTokens === 0) return node.costUsd > 0 ? `~${fmtUsd(node.costUsd)}` : '-'
-  return node.costUsd > 0 ? `~${fmtUsd(node.costUsd)} + no price` : 'no price'
+  const usd = fmtUsd(node.costUsd)
+  const estimate = usd.startsWith('<') ? usd : `~${usd}`
+  if (node.unpricedTokens === 0) return node.costUsd > 0 ? estimate : '-'
+  return node.costUsd > 0 ? `${estimate} + no price` : 'no price'
 }
 
 function costHint(node: HierarchyNode): string {
