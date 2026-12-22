@@ -241,13 +241,15 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
 
   main.user(3 * 1440 + 100, 'Keep stemming for now. Ship it.')
   main.reply(3 * 1440 + 60, OPUS, 150_000, 1_100, 'Shipped on the search branch.')
+  main.user(3 * 1440 + 50, 'Great, thank you.')
   save({ n: 5, project, branch: 'feat/search', title: 'Recipe search plurals', main, agents })
 
   const fork = transcript({ sessionId: uuid(6), project, branch: 'spike/fts' })
   fork.lines.push(...main.lines.slice(0, shared))
   fork.user(2 * 1440 + 90, 'Try SQLite full-text search instead and compare.')
   fork.work(2 * 1440 + 80, OPUS, 176_000, 2_600)
-  fork.reply(2 * 1440 + 30, OPUS, 214_000, 2_900, 'Full-text search finds 19 of 20 queries. Do you want me to switch?')
+  fork.reply(2 * 1440 + 30, OPUS, 214_000, 2_900, 'Full-text search finds 19 of 20 queries. It is worth switching.')
+  fork.user(2 * 1440 + 20, 'Agreed. We will do that next week.')
   save({ n: 6, project, branch: 'spike/fts', title: 'Recipe search: full-text spike', main: fork, agents })
 }
 
@@ -260,6 +262,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.work(6 * 1440 + 60, HAIKU, 126_000, 2_300)
   main.spawn(6 * 1440 + 50, HAIKU, 148_000, 'a7chess000001', 'Check pairing rules against past rounds', 'general-purpose')
   main.reply(6 * 1440 + 20, HAIKU, 171_000, 1_400, 'Pairings are ready and nobody repeats an opponent.')
+  main.user(6 * 1440 + 10, 'Perfect, Lena will use these.')
 
   const rules = agent(7, project, 'a7chess000001')
   rules.user(6 * 1440 + 50, 'Check pairing rules against past rounds.')
@@ -280,6 +283,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.work(9 * 1440 + 120, SONNET, 33_000, 1_100)
   main.work(9 * 1440 + 100, SONNET, 57_000, 1_700)
   main.reply(9 * 1440 + 90, SONNET, 69_000, 900, 'The chart ignored the unit setting. It reads it now.')
+  main.user(9 * 1440 + 85, 'Checked, it works.')
   save({ n: 8, project, branch: 'fix/units', title: 'Distance units bug', main })
 }
 
