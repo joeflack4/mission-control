@@ -1598,6 +1598,62 @@ const migrations: Migration[] = [
         );
       `)
     }
+  },
+  {
+    id: '059_sync',
+    up(db: Database.Database) {
+      db.exec(`
+        -- Receiving copy: computers that may send, and what they sent.
+        CREATE TABLE IF NOT EXISTS sync_computers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL UNIQUE,
+          key_hash TEXT,
+          created_at INTEGER NOT NULL,
+          revoked_at INTEGER,
+          last_sync_at INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS sync_responses (
+          id TEXT PRIMARY KEY,
+          computer_id INTEGER NOT NULL,
+          session_id TEXT NOT NULL,
+          subagent INTEGER NOT NULL,
+          at INTEGER NOT NULL,
+          model TEXT,
+          usage TEXT NOT NULL,
+          skill TEXT,
+          task TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_sync_responses_computer ON sync_responses(computer_id);
+        CREATE TABLE IF NOT EXISTS sync_sessions (
+          id TEXT PRIMARY KEY,
+          computer_id INTEGER NOT NULL,
+          title TEXT,
+          project TEXT,
+          model TEXT,
+          started_at INTEGER,
+          last_activity_at INTEGER,
+          status TEXT NOT NULL,
+          subagents INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_sync_sessions_computer ON sync_sessions(computer_id);
+        CREATE TABLE IF NOT EXISTS sync_claims (
+          id TEXT PRIMARY KEY,
+          computer_id INTEGER NOT NULL,
+          session_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          result TEXT,
+          claimed_at INTEGER NOT NULL,
+          reason TEXT,
+          evidence_url TEXT,
+          dismissed INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_sync_claims_computer ON sync_claims(computer_id);
+        -- Sending copy: connection state (never the key), and what the other copy already has.
+        -- Kept out of the settings table so that PUT /api/settings can't change the address.
+        CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sync_sent (kind TEXT NOT NULL, id TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (kind, id));
+      `)
+    }
   }
 ]
 
