@@ -87,6 +87,8 @@ export const config = {
   claudeHome:
     process.env.MC_CLAUDE_HOME ||
     path.join(os.homedir(), '.claude'),
+  // Label of this computer in the Agent Tree.
+  machineName: process.env.MC_MACHINE_NAME || os.hostname(),
   dataDir: resolvedDataDir,
   dbPath: resolvedDbPath,
   tokensPath: resolvedTokensPath,
