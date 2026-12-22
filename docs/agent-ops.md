@@ -13,7 +13,7 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | # | Decision | Why | Status |
 |---|---|---|---|
 | 1 | **Build on this fork,** and move [skill-costs](https://github.com/joeflack4/skill-costs) into it | One place for sessions, cost and checks | Cost per skill works on one computer. Several: [#33](https://github.com/joeflack4/mission-control/issues/33) |
-| 2 | **Check an agent's claims at the source:** GitHub, git, the web page or the disk. No model is asked | Agents often say "done" when it isn't, and another model is a poor judge of that ([study](https://arxiv.org/abs/2606.09863)) | First version built: [#17](https://github.com/joeflack4/mission-control/issues/17) |
+| 2 | **Check an agent's claims at the source:** GitHub, the web page or the disk. No model is asked | Agents often say "done" when it isn't, and another model is a poor judge of that ([study](https://arxiv.org/abs/2606.09863)) | First version built: [#17](https://github.com/joeflack4/mission-control/issues/17) |
 | 3 | **"Couldn't check" never counts as success** | Missing data shouldn't look good | Built for claims. The old scores still show 100% with no data: [#22](https://github.com/joeflack4/mission-control/issues/22) |
 | 4 | **Rules run in a hook on each computer,** outside the model, and work when this app is closed | A prompt is only a request, and the app may be down | Next: [#18](https://github.com/joeflack4/mission-control/issues/18) |
 | 5 | **An off switch** for a session, project, tool or everything, with limits on cost, calls and time | Someone has to be able to stop one agent quickly | Next: [#18](https://github.com/joeflack4/mission-control/issues/18) |
@@ -39,7 +39,7 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 
 ## Still to decide
 
-- Which machine hosts the web version: [#43](https://github.com/joeflack4/mission-control/issues/43)
+- Which machine hosts the web version, and which sign-in goes in front of it: [#43](https://github.com/joeflack4/mission-control/issues/43)
 - How much the dashboard may control, beyond stopping agents: [#11](https://github.com/joeflack4/mission-control/issues/11)
 - Which automatic checks to turn on: [#27](https://github.com/joeflack4/mission-control/issues/27)
 - A name for the fork: [#26](https://github.com/joeflack4/mission-control/issues/26)
@@ -56,7 +56,7 @@ This app watches the coding agents that build software. CarePath's agent works i
 
 | Idea | Here | In CarePath |
 |---|---|---|
-| Proof of work | GitHub, git, the web page or the disk | [The patient's record](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#checking-the-result) |
+| Proof of work | GitHub, the web page or the disk | [The patient's record](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#checking-the-result) |
 | Stopping an agent | Off switch and limits, [#18](https://github.com/joeflack4/mission-control/issues/18) | [Tool switches and pause](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#tools) |
 | Approvals | By risk, [#19](https://github.com/joeflack4/mission-control/issues/19) | One exact change, built |
 | Jev | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) | Routing, and asking for a person, [#77](https://github.com/joeflack4/CarePath/issues/77) |

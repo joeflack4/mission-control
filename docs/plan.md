@@ -34,7 +34,7 @@ Claims an agent makes are checked against the real thing, without asking a model
 - Not done: tasks on the board can carry their own checks. A task isn't done until they pass. The AI reviewer's opinion is shown separately.
 - Not done: evaluation scores show "no data" when there is none, or go away.
 
-**Limits:** it finds only the kinds of claims it knows. The first version covers GitHub and git.
+**Limits:** it finds only the kinds of claims it knows. The first version covers GitHub, web pages and files.
 
 ### 2. Cost per skill
 
@@ -66,7 +66,7 @@ A small collector on each computer sends numbers and names to one hub. This is t
 
 ### 5. Private deployment
 
-Only Joe can open it. It needs a security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
+First on one of Joe's computers over a private network, then a web version behind a sign-in. Only Joe can open either. The web version needs a full security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
 
 ### 6. Tests from failures
 
