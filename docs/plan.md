@@ -13,7 +13,7 @@ The decisions behind it are in [agent-ops.md](agent-ops.md). What works today is
 | The app: dashboard, task board, schedules, agents, sign-in and roles, webhooks, alerts, security scan, API, command line | [Builderz Labs](https://github.com/builderz-labs/mission-control), MIT license |
 | Agent tree of sessions and sub-agents | Joe Flack |
 | Claude Code cost: counting, prices, sub-agents, cost page | Joe Flack |
-| Cost per skill, and the collector on each computer | Joe Flack, from his [skill-costs](https://github.com/joeflack4/skill-costs) project (MIT license) |
+| Cost per skill | Joe Flack, from his [skill-costs](https://github.com/joeflack4/skill-costs) project (MIT license) |
 | Everything else in the steps below | Joe Flack, as each one is finished |
 
 ## Steps
@@ -62,11 +62,11 @@ One small Claude Code hook runs before every tool call, sub-agents included, and
 
 ### 4. Several computers
 
-A small collector on each computer sends numbers and names to one hub. This is the design in [deployment-design.md](deployment-design.md), and it's needed before deploying.
+The local dashboard on each computer sends numbers, names and session titles to one web version. This is the design in [deployment-design.md](deployment-design.md), and it's needed before deploying.
 
 ### 5. Private deployment
 
-First on one of Joe's computers over a private network, then a web version behind a sign-in. Only Joe can open either. The web version needs a full security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
+First the Mac's dashboard over a private network, then a web version behind a sign-in. The local dashboards stay, and sync to it. Only Joe can open either. The web version needs a full security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
 
 ### 6. Tests from failures
 

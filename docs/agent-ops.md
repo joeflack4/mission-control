@@ -19,8 +19,8 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | 5 | **An off switch** for a session, project, tool or everything, with limits on cost, calls and time | Someone has to be able to stop one agent quickly | Next: [#18](https://github.com/joeflack4/mission-control/issues/18) |
 | 6 | **Ask only about risky actions,** and record each decision | Users accept [93% of prompts](https://www.anthropic.com/engineering/claude-code-auto-mode), so frequent ones protect little | Next: [#19](https://github.com/joeflack4/mission-control/issues/19) |
 | 7 | **Jev, a decision model, may add a person's check, never remove one** | It's fast and cheap, but hostile text can sway it. It gets a short, cleaned description of an action, never its contents | After the rules: [#40](https://github.com/joeflack4/mission-control/issues/40) |
-| 8 | **Computers report to one hub.** The hub can't run anything on them, and can only make their rules stricter | A break-in at the hub shouldn't reach the computers | Designed: [#10](https://github.com/joeflack4/mission-control/issues/10) |
-| 9 | **Start on one computer, over a private network** | It costs nothing, and nothing is open to the internet | Next: [#36](https://github.com/joeflack4/mission-control/issues/36) |
+| 8 | **Local dashboards stay, and send updates to one web version** through an API. It can't run anything on the computers, and can only make their rules stricter | Each computer works by itself, and a break-in on the web shouldn't reach the computers | Designed: [#48](https://github.com/joeflack4/mission-control/issues/48) |
+| 9 | **Start on the Mac, over a private network** | It costs nothing, and nothing is open to the internet | Next: [#36](https://github.com/joeflack4/mission-control/issues/36) |
 | 10 | **Then a web version behind sign-in,** in sync with the dashboard on each computer. Sign-in is checked in front of the app, after a security review | One place to look, also from a phone. The original had nine security advisories in December 2026, so its own sign-in isn't enough | Planned: [#43](https://github.com/joeflack4/mission-control/issues/43), [#23](https://github.com/joeflack4/mission-control/issues/23) |
 | 11 | **Reports hold numbers, names and session titles,** never prompts, replies, commands or file contents | Sessions contain private text. How titles could still leak: [#37](https://github.com/joeflack4/mission-control/issues/37) | Designed: [data list](deployment-design.md#what-leaves-each-computer) |
 | 12 | **Count cost for each confirmed result** | Cost alone doesn't say what it bought | [#39](https://github.com/joeflack4/mission-control/issues/39) |
@@ -33,13 +33,14 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | **Safe defaults** | Turn off automatic dispatch and the AI reviewer [#21](https://github.com/joeflack4/mission-control/issues/21) |
 | **Control** | Off switch and limits [#18](https://github.com/joeflack4/mission-control/issues/18), approvals by risk [#19](https://github.com/joeflack4/mission-control/issues/19), Jev [#40](https://github.com/joeflack4/mission-control/issues/40) |
 | **Evaluation** | Tests from failures [#20](https://github.com/joeflack4/mission-control/issues/20), honest scores [#22](https://github.com/joeflack4/mission-control/issues/22) |
-| **Several computers** | Web version [#43](https://github.com/joeflack4/mission-control/issues/43), hub [#10](https://github.com/joeflack4/mission-control/issues/10), Mac [#7](https://github.com/joeflack4/mission-control/issues/7), cloud sessions [#8](https://github.com/joeflack4/mission-control/issues/8) |
+| **Several computers** | Sync [#48](https://github.com/joeflack4/mission-control/issues/48), Tailscale on the PC and phone [#47](https://github.com/joeflack4/mission-control/issues/47), web version [#43](https://github.com/joeflack4/mission-control/issues/43), hub [#10](https://github.com/joeflack4/mission-control/issues/10), Mac [#7](https://github.com/joeflack4/mission-control/issues/7), cloud sessions [#8](https://github.com/joeflack4/mission-control/issues/8) |
 | **Security** | Hub mode and review [#23](https://github.com/joeflack4/mission-control/issues/23), changed MCP tools [#41](https://github.com/joeflack4/mission-control/issues/41), following the original [#38](https://github.com/joeflack4/mission-control/issues/38) |
 | **Cost** | Cost for each confirmed result [#39](https://github.com/joeflack4/mission-control/issues/39), skills across computers [#33](https://github.com/joeflack4/mission-control/issues/33) |
 
 ## Still to decide
 
-- Which machine hosts the web version, and which sign-in goes in front of it: [#43](https://github.com/joeflack4/mission-control/issues/43)
+- Which sign-in goes in front of the web version: [#46](https://github.com/joeflack4/mission-control/issues/46)
+- Which machine hosts it: [#43](https://github.com/joeflack4/mission-control/issues/43)
 - How much the dashboard may control, beyond stopping agents: [#11](https://github.com/joeflack4/mission-control/issues/11)
 - Which automatic checks to turn on: [#27](https://github.com/joeflack4/mission-control/issues/27)
 - A name for the fork: [#26](https://github.com/joeflack4/mission-control/issues/26)
