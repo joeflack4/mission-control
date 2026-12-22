@@ -4,7 +4,7 @@ Goal: a tool that runs Claude Code agents on several computers, controls what th
 
 The original project is a broad dashboard for agents. This fork goes deep on one question it doesn't answer: **the agent says it's done. Is it?**
 
-What works today is in [status.md](status.md). The deployment design is in [deployment-design.md](deployment-design.md).
+The decisions behind it are in [agent-ops.md](agent-ops.md). What works today is in [status.md](status.md). The deployment design is in [deployment-design.md](deployment-design.md).
 
 ## Who made what
 
@@ -18,14 +18,9 @@ What works today is in [status.md](status.md). The deployment design is in [depl
 
 ## Steps
 
-Each step says what Joe can claim once it's finished and in use, not before.
-
 ### 0. Base (in progress)
 
 Latest security fixes, the agent tree, correct cost, and a cost page that shows Claude Code.
-
-- **Claim:** "Extended an open-source agent dashboard with a live tree of Claude Code sessions and sub-agents, and fixed its cost accounting: repeated records, forked sessions, sub-agents and cache prices."
-- **Skills:** observability, cost control
 
 ### 1. Proof that the work was done
 
@@ -41,9 +36,6 @@ Claims an agent makes are checked against the real thing, without asking a model
 
 **Limits:** it finds only the kinds of claims it knows. The first version covers GitHub and git.
 
-- **Claim:** "Built outcome verification for coding agents: compares what the agent said it finished with what GitHub, git and the live site show."
-- **Skills:** evaluation, task completion, outcome checks
-
 ### 2. Cost per skill
 
 What each Claude Code skill costs. This moves here from [skill-costs](https://github.com/joeflack4/skill-costs), Joe's own project, which already does it. Its rules and tests are the starting point.
@@ -57,9 +49,6 @@ What each Claude Code skill costs. This moves here from [skill-costs](https://gi
 
 **Limits:** the response in which Claude decides to use a skill counts as "No skill", except in scheduled runs. A skill used late in a long conversation looks dearer, because each response re-reads the conversation.
 
-- **Claim:** "Built cost tracking for each agent skill, combined across computers without double counting."
-- **Skills:** cost control, observability
-
 ### 3. Control for Claude Code
 
 One small Claude Code hook runs before every tool call, sub-agents included, and reads a rules file on that computer.
@@ -71,22 +60,13 @@ One small Claude Code hook runs before every tool call, sub-agents included, and
 
 **Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. An agent that can edit its own settings could remove the hook, so the app reports any computer where it's missing. Claude Code's documentation doesn't say whether a hook's refusal holds when permission prompts are bypassed. Test that first.
 
-- **Claim:** "Built an off switch, spending limits and risk-based approvals for Claude Code agents, enforced outside the model, with a record of each decision."
-- **Skills:** permissions, human approval, audit trail, guardrails
-
 ### 4. Several computers
 
 A small collector on each computer sends numbers and names to one hub. This is the design in [deployment-design.md](deployment-design.md), and it's needed before deploying.
 
-- **Claim:** "Runs across several computers, with one view of every agent."
-- **Skills:** fleet operations, distributed systems
-
 ### 5. Private deployment
 
 Only Joe can open it. It needs a security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
-
-- **Claim:** "Deployed privately, with a written threat review, limited keys per computer and tested backups."
-- **Skills:** deployment, security
 
 ### 6. Tests from failures
 
@@ -95,9 +75,6 @@ Only Joe can open it. It needs a security review first. Dispatch, the web termin
 - Block a change that makes results worse.
 
 **Limits:** each run costs money, so sets stay small. A few cases can't prove a small difference.
-
-- **Claim:** "Built regression tests for agents from real failures, and used them to decide model and prompt changes."
-- **Skills:** evaluation, safe release, learning from failures
 
 ## Why this order
 
