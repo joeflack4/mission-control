@@ -53,11 +53,11 @@ What each Claude Code skill costs. This moves here from [skill-costs](https://gi
 
 One small Claude Code hook runs before every tool call, sub-agents included, and reads a rules file on that computer.
 
-- **Off switch:** for one session, one project, one tool, or everything. The next tool call is refused.
-- **Approval by risk:** most calls pass without a prompt. Risky ones ask (publish, deploy, delete, send, spend). A few are always refused. The aim is few prompts, so people read them.
-- **Record:** every refusal and approval, with the rule and the reason.
+- **Done. Off switch:** for one session, one project, one tool or command, or everything. The next tool call is refused. Built and checked, not yet installed on Joe's computers.
+- **Not done. Approval by risk:** most calls pass without a prompt. Risky ones ask (publish, deploy, delete, send, spend). A few are always refused. The aim is few prompts, so people read them.
+- **Record:** every refusal and approval, with the rule and the reason. Done for the off switch's refusals.
 
-**Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. A refusal holds [even when permission prompts are bypassed](https://code.claude.com/docs/en/hooks-guide). An agent that can edit its own settings could remove the hook, so the app shows when it's missing. Cloud sessions don't read this computer's settings, so the switch doesn't reach them.
+**Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. A refusal holds [even when permission prompts are bypassed](https://code.claude.com/docs/en/hooks-guide). An agent that can edit its own settings could remove the hook, so the app shows when it's missing. Cloud sessions don't read this computer's settings, so the switch doesn't reach them. Claude Code can also be started without hooks, and a project's settings can turn them off.
 
 ### 4. Several computers
 
