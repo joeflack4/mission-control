@@ -9,15 +9,18 @@ One hub, reachable only from Joe's own devices over a private network (Tailscale
 ## Parts
 
 ```
- Mac reporter ──┐
-                ├── private network, HTTPS ──> hub (app + SQLite) <── Joe's browser or phone
- PC reporter ───┘
+ Mac collector ──┐
+                 ├── private network, HTTPS ──> hub (app + SQLite) <── Joe's browser or phone
+ PC collector ───┘
 ```
 
-- **Reporter:** a small Node script on each computer that uses the same scanner as the app. Every 60 seconds it sends the current list of sessions. It only makes outgoing connections.
+- **Collector:** the script from Joe's [skill-costs](https://github.com/joeflack4/skill-costs), extended. It already runs on macOS, Windows and Linux with only Python, sends only what changed, keeps its key in the system's secure storage, and only makes outgoing connections. The hub accepts the same format, so a computer that already runs it only needs the new address and a new key.
+  - **It sends usage now:** one record for each response, with its ID. The hub stores an ID once, so a response reported by two computers counts once.
+  - **To add:** the list of sessions with their status, and claim results. Status needs to be sent about every minute; usage can stay at every 10 minutes.
+  - **One risk:** the app reads transcripts with its own code, in another language. Both must pass the same set of test transcripts, or their totals will drift apart.
 - **Hub:** this app in a "hub mode" that turns off everything that can run commands.
 - **Offline computers:** the hub keeps the last report and shows when it arrived. After 5 minutes the computer is marked offline.
-- **Off switch across computers:** the reporter also downloads the rules file from step 2 of the plan. The strictest rule wins, so the hub can stop agents but never loosen a computer's own rules.
+- **Off switch across computers:** the collector also downloads the rules file from step 3 of the plan. The strictest rule wins, so the hub can stop agents but never loosen a computer's own rules.
 
 ## What leaves each computer
 
@@ -25,11 +28,12 @@ One hub, reachable only from Joe's own devices over a private network (Tailscale
 |---|---|
 | Computer name chosen by Joe, session ID, project name | Prompts, replies, file contents |
 | Model, status, times | Commands and their output |
-| Token counts and cost | Full paths, user names, environment variables |
+| Token counts for each response, and its ID | Full paths, user names, environment variables |
+| Skill names and scheduled task names | Email address or account |
 | Claim results: kind, result, public link | Keys or passwords |
 | Session titles, **only if turned on** | |
 
-Titles are off at first, because they often contain private details. The reporter can print exactly what it would send. The hub refuses any field that isn't on the list.
+Titles are off at first, because they often contain private details. Skill-costs sends titles that match an approved list, by default `*-orchestrator*`, and that would stay as an option. The collector can print exactly what it would send. The hub refuses any field that isn't on the list.
 
 ## Where it runs
 
@@ -39,7 +43,7 @@ Titles are off at first, because they often contain private details. The reporte
 | **B. Small Google virtual machine + Tailscale** | About $0 to $12 | Always on | One more machine to update |
 | C. Cloud Run + Neon | About $47, before storage | Managed | The app needs SQLite on a lasting disk and runs jobs all the time. Moving it to Postgres is a large change |
 
-**Recommendation: start with A, then move to B.** The app and reporter are the same in both, so the move is a copy of one database file.
+**Recommendation: start with A, then move to B.** The app and collector are the same in both, so the move is a copy of one database file.
 
 Cost notes:
 
@@ -51,14 +55,14 @@ Cost notes:
 
 1. **Network:** only devices signed in to Joe's Tailscale network can reach it. There is no public address for the app, and public sharing (Funnel) stays off.
 2. **App sign-in:** the app's own admin account, as now.
-3. **Computers:** each reporter has its own key that can only send reports. It can't read anything, and it can be cancelled on its own.
+3. **Computers:** each collector has its own key that can only send reports. It can't read anything, and it can be cancelled on its own.
 
 ## Security review, before going live
 
 The original had nine published security advisories in December 2026, all fixed in 2.4.0 and 2.4.1. Treat it as young code.
 
 - [ ] Hub mode refuses dispatch, web terminal, gateway control, runtime installs, skill edits and file browsing. A test checks every route that can run a command or write a file.
-- [ ] A reporter key gets a refusal on every other route.
+- [ ] A collector key gets a refusal on every other route.
 - [ ] Reports have a size limit, a rate limit and a fixed list of fields. Text is shown as text, never as HTML.
 - [ ] The app listens only on the machine itself; Tailscale passes requests to it. Checked from outside the network.
 - [ ] Keys are in files only their owner can read, never in the repo or logs.
@@ -68,11 +72,13 @@ The original had nine published security advisories in December 2026, all fixed 
 
 ## Build order
 
-1. Reporter and report route, tested with two made-up computers on one machine.
-2. Hub mode and its tests.
-3. Mac and PC over Tailscale (option A).
-4. Security review.
-5. Move to option B, if wanted.
+1. The report route, accepting what the skill-costs collector sends. Tested with two made-up computers on one machine.
+2. Cost per skill across computers, compared with the skill-costs dashboard on the same data.
+3. Session status and claim results in the collector.
+4. Hub mode and its tests.
+5. Mac and PC over Tailscale (option A).
+6. Security review.
+7. Move to option B, if wanted.
 
 ## Questions for Joe
 

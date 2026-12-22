@@ -23,7 +23,7 @@ It works with OpenClaw, Claude Code, Codex, and other runtimes - it is not part 
 
 This is [Joe Flack](https://github.com/joeflack4)'s fork of [Mission Control by Builderz Labs](https://github.com/builderz-labs/mission-control). Builderz Labs wrote the app. The fork is not endorsed by them.
 
-This fork is adding what's needed to run Claude Code agents on several computers, control what they may do, and check what they say they did. The [plan](docs/plan.md) lists what is added and who made what. [What works today](docs/status.md) is a tested list.
+This fork is adding what's needed to run Claude Code agents on several computers, control what they may do, and check what they say they did. The [plan](docs/plan.md) lists what is added and who made what. [What works today](docs/status.md) is a tested list. Cost per skill is moving here from Joe's [skill-costs](https://github.com/joeflack4/skill-costs) and isn't finished yet.
 
 The rest of this README is the original project's.
 

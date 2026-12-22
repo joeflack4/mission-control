@@ -13,7 +13,8 @@ What works today is in [status.md](status.md). The deployment design is in [depl
 | The app: dashboard, task board, schedules, agents, sign-in and roles, webhooks, alerts, security scan, API, command line | [Builderz Labs](https://github.com/builderz-labs/mission-control), MIT license |
 | Agent tree of sessions and sub-agents | Joe Flack |
 | Claude Code cost: counting, prices, sub-agents, cost page | Joe Flack |
-| Everything in steps 1 to 5 below | Joe Flack, as each one is finished |
+| Cost per skill, and the collector on each computer | Joe Flack, from his [skill-costs](https://github.com/joeflack4/skill-costs) project (MIT license) |
+| Everything else in the steps below | Joe Flack, as each one is finished |
 
 ## Steps
 
@@ -42,7 +43,23 @@ Claims an agent makes are checked against the real thing, without asking a model
 - **Claim:** "Built outcome verification for coding agents: compares what the agent said it finished with what GitHub, git and the live site show."
 - **Skills:** evaluation, task completion, outcome checks
 
-### 2. Control for Claude Code
+### 2. Cost per skill
+
+What each Claude Code skill costs. This moves here from [skill-costs](https://github.com/joeflack4/skill-costs), Joe's own project, which already does it. Its rules and tests are the starting point.
+
+- **First, on one computer:** a view on the cost page with the total, a split by skill, and cost per day. It uses the same counting as the rest of the page, so the totals agree.
+- **Which skill a response belongs to:** the label Claude Code records, or else the skill a sub-agent loaded, or else the skill that started the sub-agent. The rest is "No skill".
+- **Scheduled runs:** the whole run counts toward the skill it exists to run, with a switch to count only the skill's own responses.
+- **Renamed skills:** two names can be joined, for past use too.
+- **Prices with dates:** when a price changes, older use keeps its old price.
+- **Then, across computers:** comes with step 4. Each response counts once, even when two computers report it, and each skill can be split by computer.
+
+**Limits:** the response in which Claude decides to use a skill counts as "No skill", except in scheduled runs. A skill used late in a long conversation looks dearer, because each response re-reads the conversation.
+
+- **Claim:** "Built cost tracking for each agent skill, combined across computers without double counting."
+- **Skills:** cost control, observability
+
+### 3. Control for Claude Code
 
 One small Claude Code hook runs before every tool call, sub-agents included, and reads a rules file on that computer.
 
@@ -56,21 +73,21 @@ One small Claude Code hook runs before every tool call, sub-agents included, and
 - **Claim:** "Built an off switch, spending limits and risk-based approvals for Claude Code agents, enforced outside the model, with a record of each decision."
 - **Skills:** permissions, human approval, audit trail, guardrails
 
-### 3. Several computers
+### 4. Several computers
 
-A small reporter on each computer sends a summary to one hub. This is the design in [deployment-design.md](deployment-design.md), and it's needed before deploying.
+A small collector on each computer sends numbers and names to one hub. This is the design in [deployment-design.md](deployment-design.md), and it's needed before deploying.
 
 - **Claim:** "Runs across several computers, with one view of every agent."
 - **Skills:** fleet operations, distributed systems
 
-### 4. Private deployment
+### 5. Private deployment
 
 Only Joe can open it. It needs a security review first. Dispatch, the web terminal and anything else that can run commands are off in the deployed copy.
 
 - **Claim:** "Deployed privately, with a written threat review, limited keys per computer and tested backups."
 - **Skills:** deployment, security
 
-### 5. Tests from failures
+### 6. Tests from failures
 
 - Turn a contradicted claim into a test case with one click: the starting files, the request and the checks.
 - Run the cases against two versions of the setup (model, instructions, skills) and compare results and cost.
@@ -83,7 +100,7 @@ Only Joe can open it. It needs a security review first. Dispatch, the web termin
 
 ## Why this order
 
-Proof comes first because it's the clearest gap in this project and in similar tools, and because steps 2 and 5 use its results. Control is second because it works on one computer. Tests come last because they need real failures to start from.
+Proof comes first because it's the clearest gap in this project and in similar tools, and because steps 3 and 6 use its results. Cost per skill is second because the feature is moving here from skill-costs, where most of it is already worked out. Control is third because it works on one computer. Tests come last because they need real failures to start from.
 
 ## Left out
 
