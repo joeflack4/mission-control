@@ -5,7 +5,9 @@
  *   node scripts/demo/make-claude-home.mjs <outDir>
  *   MC_CLAUDE_HOME=<outDir> pnpm dev
  *
- * Everything in it is invented. Timestamps and file mtimes are relative to now, so
+ * Everything in it is invented, including the `demo-lab` repos that some replies claim
+ * work on (for the Claims page): some of those claims are meant to be false, and checking
+ * them needs a fake `gh` command, since none of the repos exist. Timestamps and file mtimes are relative to now, so
  * "running" sessions turn idle a few minutes after generating: run it again to refresh.
  * <outDir> must be new, empty, or an earlier output of this script.
  */
@@ -208,7 +210,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.user(58, 'Why do watering reminders fire twice for Aiko?')
   main.work(52, SONNET, 38_000, 1_200)
   main.work(40, SONNET, 71_000, 1_600)
-  main.reply(26, SONNET, 84_000, 2_100, 'Fixed: the reminder was scheduled both on save and on app start.')
+  main.reply(26, SONNET, 84_000, 2_100, 'Fixed: the reminder was scheduled both on save and on app start. I merged demo-lab/plant-pal#31. All checks passed on [PR #31](https://github.com/demo-lab/plant-pal/pull/31).')
   save({ n: 3, project, main })
 }
 
@@ -218,7 +220,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const main = transcript({ sessionId: uuid(4), project, branch: 'chore/tidy' })
   main.user(75, 'Tidy up the CSV import for Sam.')
   main.work(68, SONNET, 29_000, 1_000)
-  main.reply(50, SONNET, 44_000, 1_500, 'The import now skips blank rows and reports bad dates.')
+  main.reply(50, SONNET, 44_000, 1_500, 'The import now skips blank rows and reports bad dates. I pushed the fix as https://github.com/demo-lab/budget-garden/commit/4f2c9ab. I wrote the list of bad rows to `reports/bad-rows.csv`.')
   main.user(42, 'Thanks, that is all for now.')
   save({ n: 4, project, branch: 'chore/tidy', title: 'CSV import cleanup', main })
 }
@@ -231,7 +233,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.user(3 * 1440 + 200, 'Recipe search misses plurals. Make "tomatoes" find "tomato".')
   main.work(3 * 1440 + 190, OPUS, 54_000, 1_700)
   main.spawn(3 * 1440 + 180, OPUS, 96_000, 'f68b0d2a41ce', 'Measure search quality on sample queries', 'general-purpose')
-  main.reply(3 * 1440 + 120, OPUS, 130_000, 2_400, 'Stemming fixes plurals. SQLite full-text search would rank better.')
+  main.reply(3 * 1440 + 120, OPUS, 130_000, 2_400, 'Stemming fixes plurals. I opened demo-lab/recipe-box#12 as a pull request. SQLite full-text search would rank better.')
   const shared = main.lines.length
 
   const measure = agent(5, project, 'f68b0d2a41ce', 'feat/search')
@@ -241,7 +243,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   const agents = [{ id: 'f68b0d2a41ce', t: measure, type: 'general-purpose', description: 'Measure search quality on sample queries', model: SONNET, finished: true }]
 
   main.user(3 * 1440 + 100, 'Keep stemming for now. Ship it.')
-  main.reply(3 * 1440 + 60, OPUS, 150_000, 1_100, 'Shipped on the search branch.')
+  main.reply(3 * 1440 + 60, OPUS, 150_000, 1_100, 'Shipped on the search branch. I merged demo-lab/recipe-box#12. Issue [9](https://github.com/demo-lab/recipe-box/issues/9) is closed.')
   main.user(3 * 1440 + 50, 'Great, thank you.')
   save({ n: 5, project, branch: 'feat/search', title: 'Recipe search plurals', main, agents })
 
@@ -249,7 +251,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   fork.lines.push(...main.lines.slice(0, shared))
   fork.user(2 * 1440 + 90, 'Try SQLite full-text search instead and compare.')
   fork.work(2 * 1440 + 80, OPUS, 176_000, 2_600)
-  fork.reply(2 * 1440 + 30, OPUS, 214_000, 2_900, 'Full-text search finds 19 of 20 queries. It is worth switching.')
+  fork.reply(2 * 1440 + 30, OPUS, 214_000, 2_900, 'Full-text search finds 19 of 20 queries. It is worth switching. The comparison page is live at https://example.com/.')
   fork.user(2 * 1440 + 20, 'Agreed. We will do that next week.')
   save({ n: 6, project, branch: 'spike/fts', title: 'Recipe search: full-text spike', main: fork, agents })
 }
@@ -262,7 +264,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.work(6 * 1440 + 74, HAIKU, 58_000, 1_800)
   main.work(6 * 1440 + 60, HAIKU, 126_000, 2_300)
   main.spawn(6 * 1440 + 50, HAIKU, 148_000, '8c27f5e9d1a3', 'Check pairing rules against past rounds', 'general-purpose')
-  main.reply(6 * 1440 + 20, HAIKU, 171_000, 1_400, 'Pairings are ready and nobody repeats an opponent.')
+  main.reply(6 * 1440 + 20, HAIKU, 171_000, 1_400, 'Pairings are ready and nobody repeats an opponent. I saved them in `pairings/round-4.md`. PR #8 is merged.')
   main.user(6 * 1440 + 10, 'Perfect, Lena will use these.')
 
   const rules = agent(7, project, '8c27f5e9d1a3')
@@ -283,7 +285,7 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.user(9 * 1440 + 130, 'Distances show in miles for Tomas even with kilometres selected.')
   main.work(9 * 1440 + 120, SONNET, 33_000, 1_100)
   main.work(9 * 1440 + 100, SONNET, 57_000, 1_700)
-  main.reply(9 * 1440 + 90, SONNET, 69_000, 900, 'The chart ignored the unit setting. It reads it now.')
+  main.reply(9 * 1440 + 90, SONNET, 69_000, 900, 'The chart ignored the unit setting. It reads it now. I merged demo-lab/bike-log#4.')
   main.user(9 * 1440 + 85, 'Checked, it works.')
   save({ n: 8, project, branch: 'fix/units', title: 'Distance units bug', main })
 }
