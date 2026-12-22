@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildMissionControlCsp, buildNonceRequestHeaders } from '@/lib/csp'
 
 describe('buildMissionControlCsp', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('allows unsafe-eval only in development, never in production', () => {
+    const build = (env: string) => {
+      vi.stubEnv('NODE_ENV', env)
+      return [false, true].map((googleEnabled) => buildMissionControlCsp({ nonce: 'n', googleEnabled }))
+    }
+    for (const csp of [...build('production'), ...build('test')]) expect(csp).not.toContain('unsafe-eval')
+    for (const csp of build('development')) expect(csp).toContain("'unsafe-eval'")
+  })
+
   it('includes the request nonce in script and style directives', () => {
     const csp = buildMissionControlCsp({ nonce: 'nonce-123', googleEnabled: false })
 

@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { scanClaudeHierarchy, type HierarchyNode } from './claude-hierarchy'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { contextWindowFor, scanClaudeHierarchy, type HierarchyNode } from './claude-hierarchy'
 
 let home: string
 const NOW = Date.parse('2026-12-18T12:00:00Z')
@@ -77,7 +78,7 @@ describe('scanClaudeHierarchy', () => {
     expect(res.machines).toHaveLength(1)
     const [session] = res.machines[0].sessions
     expect(session.name).toBe('General orchestrator')
-    expect(session.costUsd).toBe(1.5)
+    expect(session.claudeCodeTotalUsd).toBe(1.5)
     const a = session.children.find((c) => c.id === 'aaa')!
     expect(a.name).toBe('Build the thing')
     expect(a.status).toBe('finished')
@@ -95,7 +96,8 @@ describe('scanClaudeHierarchy', () => {
     expect(session.tokens.total).toBe(2 * (10 + 5))
     expect(session.tokens.cacheRead).toBe(180)
     expect(session.contextTokens).toBe(200)
-    expect(session.contextPercent).toBe(0.1)
+    expect(session.contextLimit).toBe(1_000_000)
+    expect(session.contextPercent).toBe(0)
     expect(session.status).toBe('running')
     expect(session.needsInput).toBe(true)
     expect(session.unread).toBe(false) // last reply 1 min ago: not quiet yet
@@ -151,11 +153,12 @@ describe('scanClaudeHierarchy', () => {
     expect(s2.fullName.length).toBeGreaterThan(100)
     expect(s2.tokens).toMatchObject({ input: 1000, output: 2000, cacheRead: 1_000_000, total: 3000 })
     expect(s2.contextTokens).toBe(1_001_000)
-    expect(s2.costUsd).toBeNull()
-    expect(s2.costEstimateUsd).toBeCloseTo(0.555, 3)
+    expect(s2.claudeCodeTotalUsd).toBeNull() // the only cost-state row is another session's
+    // Own 0.555 (m1 counted once) plus the sub-agent's 0.53.
+    expect(s2.costUsd).toBeCloseTo(1.085, 4)
     expect(s2.unread).toBe(true)
     const sub = s2.children.find((c) => c.id === 'aaa')!
-    expect(sub.costEstimateUsd).toBeGreaterThan(0)
+    expect(sub.costUsd).toBeCloseTo(0.53, 4)
     expect(sub.unread).toBeNull()
 
     // A resumed copy: the sub-agent must stay under only one session.
@@ -166,5 +169,218 @@ describe('scanClaudeHierarchy', () => {
     const res2 = await scanClaudeHierarchy({ claudeHome: home, now: NOW })
     const owners = res2.machines[0].sessions.filter((s) => walk(s).some((n) => n.id === 'aaa'))
     expect(owners).toHaveLength(1)
+  })
+})
+
+// claude-opus-4-5: $5 in, $25 out per MTok. One response of 1M input tokens costs $5.
+function response(sessionId: string, id: string, extra: { model?: string; isSidechain?: boolean; agentId?: string; blocks?: unknown[]; stop?: string } = {}, minutesAgo = 30) {
+  return j({
+    type: 'assistant',
+    sessionId,
+    isSidechain: extra.isSidechain ?? false,
+    ...(extra.agentId ? { agentId: extra.agentId } : {}),
+    timestamp: new Date(NOW - minutesAgo * 60_000).toISOString(),
+    message: {
+      id,
+      model: extra.model ?? 'claude-opus-4-5',
+      stop_reason: extra.stop ?? 'end_turn',
+      content: extra.blocks ?? [{ type: 'text', text: 'ok.' }],
+      usage: { input_tokens: 1_000_000, output_tokens: 0 },
+    },
+  })
+}
+
+function write(file: string, lines: string[], minutesAgo = 30) {
+  const full = path.join(home, 'projects', 'p', file)
+  fs.mkdirSync(path.dirname(full), { recursive: true })
+  fs.writeFileSync(full, lines.join('\n') + '\n')
+  const d = new Date(NOW - minutesAgo * 60_000)
+  fs.utimesSync(full, d, d)
+  return full
+}
+
+async function scanP(options: Parameters<typeof scanClaudeHierarchy>[0] = {}) {
+  fs.rmSync(path.join(home, 'projects', 'C--proj'), { recursive: true, force: true })
+  const res = await scanClaudeHierarchy({ claudeHome: home, now: NOW, ...options })
+  const byId = new Map(res.machines[0].sessions.map((s) => [s.id, s]))
+  return { res, byId }
+}
+
+describe('cost', () => {
+  function writeForkPair(originalMinutesAgo = 30) {
+    const shared = [response('orig', 'm1'), spawn(new Date(NOW - 30 * 60_000).toISOString(), 'kid', 'Helper')]
+    const kid = [response('orig', 'k1', { isSidechain: true, agentId: 'kid' })]
+    write('orig.jsonl', shared, originalMinutesAgo)
+    write('orig/subagents/agent-kid.jsonl', kid, originalMinutesAgo)
+    write('fork.jsonl', [...shared, response('fork', 'm2')])
+    write('fork/subagents/agent-kid.jsonl', kid)
+  }
+
+  it('does not charge a fork for copied lines, and shows the copied sub-agent only once', async () => {
+    writeForkPair()
+    const { byId } = await scanP()
+    expect(byId.get('orig')!.costUsd).toBe(10)
+    expect(byId.get('orig')!.children.map((c) => [c.id, c.costUsd])).toEqual([['kid', 5]])
+    expect(byId.get('fork')!.costUsd).toBe(5)
+    expect(byId.get('fork')!.tokens.input).toBe(1_000_000)
+    expect(byId.get('fork')!.contextTokens).toBe(1_000_000)
+    expect(byId.get('fork')!.children).toEqual([])
+  })
+
+  it('still does not charge the fork when the original is outside the time window', async () => {
+    writeForkPair(10 * 1440)
+    const { byId } = await scanP({ windowMs: 86_400_000 })
+    expect([...byId.keys()]).toEqual(['fork'])
+    expect(byId.get('fork')!.costUsd).toBe(5)
+  })
+
+  it('charges copied lines, once, when the original transcript is missing', async () => {
+    write('fork-a.jsonl', [response('gone', 'm1'), response('fork-a', 'a1')])
+    write('fork-b.jsonl', [response('gone', 'm1'), response('fork-b', 'b1')])
+    const { byId } = await scanP()
+    expect(byId.get('fork-a')!.costUsd + byId.get('fork-b')!.costUsd).toBe(15)
+  })
+
+  it('counts a session cost from all sub-agents, also ones outside the window', async () => {
+    write('s.jsonl', [response('s', 'm1')], 5)
+    write('s/subagents/agent-old.jsonl', [response('s', 'o1', { isSidechain: true, agentId: 'old' })], 10 * 1440)
+    const { byId } = await scanP({ windowMs: 86_400_000 })
+    expect(byId.get('s')!.costUsd).toBe(10)
+    expect(byId.get('s')!.children).toEqual([])
+  })
+
+  it('counts sidechain lines in a session file toward its cost but not its model or context', async () => {
+    write('s.jsonl', [response('s', 'm1'), response('s', 'side', { isSidechain: true, model: 'claude-haiku-4-5' })])
+    const { byId } = await scanP()
+    const session = byId.get('s')!
+    expect(session.costUsd).toBe(6)
+    expect(session.model).toBe('claude-opus-4-5')
+    expect(session.tokens.input).toBe(1_000_000)
+  })
+
+  it('reports tokens of an unknown model as unpriced instead of guessing', async () => {
+    write('s.jsonl', [response('s', 'm1', { model: 'claude-opus-9-9' })])
+    const { byId } = await scanP()
+    expect(byId.get('s')).toMatchObject({ costUsd: 0, unpricedTokens: 1_000_000, contextLimit: 1_000_000 })
+  })
+})
+
+describe('cache', () => {
+  it('re-reads a transcript only when its size or modification time changes', async () => {
+    const file = write('s.jsonl', [response('s', 'm1')])
+    const { byId } = await scanP()
+    expect(byId.get('s')!.model).toBe('claude-opus-4-5')
+    const { atime, mtime } = fs.statSync(file)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('claude-opus-4-5', 'claude-opus-4-6'))
+    fs.utimesSync(file, atime, mtime)
+    expect((await scanP()).byId.get('s')!.model).toBe('claude-opus-4-5')
+    fs.utimesSync(file, new Date(NOW), new Date(NOW))
+    expect((await scanP()).byId.get('s')!.model).toBe('claude-opus-4-6')
+  })
+
+  it('works out time-dependent fields on each scan and hands out fresh objects', async () => {
+    write('s.jsonl', [response('s', 'm1', {}, 1)], 1)
+    const first = (await scanP()).byId.get('s')!
+    expect(first).toMatchObject({ status: 'running', unread: false, costUsd: 5 })
+    first.costUsd = 999
+    first.tokens.input = 999
+    first.name = 'changed'
+    const later = (await scanP({ now: NOW + 2 * 3_600_000 })).byId.get('s')!
+    expect(later).toMatchObject({ status: 'asleep', unread: true, costUsd: 5, name: 's' })
+    expect(later.tokens.input).toBe(1_000_000)
+  })
+})
+
+describe('session details', () => {
+  it('sees a pending question in a response split over several lines', async () => {
+    write('s.jsonl', [
+      response('s', 'm1', { stop: 'tool_use', blocks: [{ type: 'tool_use', id: 't1', name: 'AskUserQuestion', input: {} }] }),
+      response('s', 'm1', { stop: 'tool_use', blocks: [{ type: 'text', text: 'Pick one' }] }),
+    ])
+    const { byId } = await scanP()
+    expect(byId.get('s')).toMatchObject({ needsInput: true, unread: false, costUsd: 5, messageCount: 1 })
+  })
+
+  it('takes sub-agent type and name from the meta file', async () => {
+    write('s.jsonl', [response('s', 'm1')])
+    write('s/subagents/agent-x.jsonl', [response('s', 'x1', { isSidechain: true, agentId: 'x' })])
+    write('s/subagents/agent-x.meta.json', [j({ agentType: 'Explore', description: 'Look around' })])
+    const { byId } = await scanP()
+    expect(byId.get('s')!.children[0]).toMatchObject({ subagentType: 'Explore', name: 'Look around' })
+  })
+
+  it('knows each model context window', () => {
+    for (const model of ['claude-opus-4-6', 'claude-sonnet-4-6', 'claude-opus-5-6', 'claude-sonnet-5', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-sonnet-4-5[1m]']) {
+      expect(contextWindowFor(model), model).toBe(1_000_000)
+    }
+    for (const model of ['claude-opus-4-5', 'claude-opus-4-20250514', 'claude-haiku-4-5-20251001', 'claude-3-5-haiku', 'claude-opus-9-9', 'gpt-x', null]) {
+      expect(contextWindowFor(model), String(model)).toBe(200_000)
+    }
+  })
+
+  it('reads the configured Claude home and labels the machine by name alone', async () => {
+    write('s.jsonl', [response('s', 'm1')])
+    vi.stubEnv('MC_CLAUDE_HOME', home)
+    vi.stubEnv('MC_MACHINE_NAME', 'demo-box')
+    vi.resetModules()
+    try {
+      const fresh = await import('./claude-hierarchy')
+      const res = await fresh.scanClaudeHierarchy({ now: NOW })
+      expect(res.machines[0].name).toBe('demo-box')
+      expect(res.machines[0].sessions.map((s) => s.id)).toContain('s')
+      vi.stubEnv('MC_MACHINE_NAME', '')
+      vi.resetModules()
+      const unnamed = await import('./claude-hierarchy')
+      expect((await unnamed.scanClaudeHierarchy({ now: NOW })).machines[0].name).toBe(os.hostname())
+    } finally {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    }
+  })
+})
+
+describe('GET /api/claude/hierarchy', () => {
+  afterEach(() => {
+    vi.doUnmock('@/lib/auth')
+    vi.doUnmock('@/lib/workspace-isolation')
+    vi.doUnmock('@/lib/claude-hierarchy')
+    vi.resetModules()
+  })
+
+  it('refuses a strict workspace before reading any transcript', async () => {
+    const scan = vi.fn()
+    const deny = vi.fn(() => new Response(null, { status: 403 }))
+    vi.resetModules()
+    vi.doMock('@/lib/auth', () => ({ requireRole: () => ({ user: { id: 1 } }) }))
+    vi.doMock('@/lib/workspace-isolation', () => ({ denyUnscopedResourceForStrictWorkspace: deny }))
+    vi.doMock('@/lib/claude-hierarchy', () => ({ scanClaudeHierarchy: scan }))
+    const { GET } = await import('@/app/api/claude/hierarchy/route')
+    const { NextRequest } = await import('next/server')
+    const res = await GET(new NextRequest('http://localhost/api/claude/hierarchy'))
+    expect(res.status).toBe(403)
+    expect(deny).toHaveBeenCalledWith({ id: 1 }, 'local_sessions', '/api/claude/hierarchy')
+    expect(scan).not.toHaveBeenCalled()
+  })
+})
+
+describe('demo Claude home', () => {
+  it('generates the sessions the demo needs', async () => {
+    const out = path.join(home, 'demo')
+    execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/demo/make-claude-home.mjs'), out])
+    const res = await scanClaudeHierarchy({ claudeHome: out })
+    const sessions = res.machines[0].sessions
+    const all = sessions.flatMap((s) => walk(s))
+    expect(res.totals).toMatchObject({ sessions: 8, needsInput: 1 })
+    expect(sessions.filter((s) => s.unread)).toHaveLength(1)
+    expect(all.some((n) => n.status === 'running')).toBe(true)
+    expect(all.some((n) => n.status === 'idle')).toBe(true)
+    expect(all.some((n) => n.kind === 'subagent' && n.children.length > 0)).toBe(true)
+    expect(all.every((n) => n.unpricedTokens === 0 && (n.costUsd > 0))).toBe(true)
+    expect(new Set(all.map((n) => n.model))).toEqual(new Set(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']))
+    const fork = sessions.find((s) => s.name === 'Recipe search: full-text spike')!
+    const original = sessions.find((s) => s.name === 'Recipe search plurals')!
+    expect(fork.children).toEqual([])
+    expect(original.children).toHaveLength(1)
+    expect(fs.readFileSync(fork.filePath, 'utf8')).toContain(`"sessionId":"${original.id}"`)
   })
 })

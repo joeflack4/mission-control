@@ -26,44 +26,68 @@ function fmtAgo(ts: number | null, now: number): string {
   return `${Math.round(s / 86400)}d ago`
 }
 
+function fmtUsd(n: number): string {
+  return n > 0 && n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`
+}
+
+function costText(node: HierarchyNode): string {
+  if (node.unpricedTokens === 0) return node.costUsd > 0 ? `~${fmtUsd(node.costUsd)}` : '-'
+  return node.costUsd > 0 ? `~${fmtUsd(node.costUsd)} + no price` : 'no price'
+}
+
+function costHint(node: HierarchyNode): string {
+  const lines = [
+    node.kind === 'session'
+      ? 'Estimate at API list prices: this session and all of its sub-agents.'
+      : 'Estimate at API list prices: this sub-agent only.',
+  ]
+  if (node.unpricedTokens > 0) lines.push(`${node.unpricedTokens.toLocaleString()} tokens are from a model with no known price.`)
+  if (node.claudeCodeTotalUsd !== null) lines.push(`Claude Code's own total: ${fmtUsd(node.claudeCodeTotalUsd)}`)
+  return lines.join('\n')
+}
+
 function NodeRow({ node, depth, now }: { node: HierarchyNode; depth: number; now: number }) {
-  const [open, setOpen] = useState(depth < 1)
+  const [open, setOpen] = useState(false)
   const hasKids = node.children.length > 0
   return (
     <div>
       <div
-        className="flex items-center gap-2 py-1.5 border-b border-border/40 text-sm"
-        style={{ paddingLeft: depth * 20 }}
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5 border-b border-border/40 text-sm"
+        style={{ paddingLeft: (depth - 1) * 20 }}
         data-testid={`hierarchy-node-${node.id}`}
       >
-        <button
-          type="button"
-          className="w-5 text-muted-foreground"
-          onClick={() => setOpen((o) => !o)}
-          aria-label={open ? 'Collapse' : 'Expand'}
-          disabled={!hasKids}
-        >
-          {hasKids ? (open ? '▾' : '▸') : '·'}
-        </button>
-        <span className="text-xs text-muted-foreground w-16 shrink-0">{node.kind === 'session' ? 'session' : (node.subagentType ?? 'sub-agent')}</span>
-        <span className="font-medium truncate max-w-[28rem]" title={node.fullName}>{node.name}</span>
-        <span className="font-mono text-xs text-muted-foreground truncate max-w-[10rem]" title={node.id}>{node.id.slice(0, 8)}</span>
-        <span className={`px-1.5 py-0.5 rounded text-xs ${STATUS_STYLE[node.status] ?? ''}`}>{node.status}</span>
-        {node.unread && <span className="px-1.5 py-0.5 rounded text-xs bg-purple-500/20 text-purple-300" title="Agent replied and the session has been quiet for 5+ min (heuristic)">unread</span>}
-        {node.needsInput &&<span className="px-1.5 py-0.5 rounded text-xs bg-red-500/20 text-red-400">needs input</span>}
-        <span className="ml-auto flex items-center gap-4 text-xs text-muted-foreground whitespace-nowrap">
+        <div className="flex flex-1 items-center gap-2 min-w-[20rem]">
+          {hasKids ? (
+            <button
+              type="button"
+              className="w-5 shrink-0 rounded text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-label={`Sub-agents of ${node.name}`}
+            >
+              {open ? '▾' : '▸'}
+            </button>
+          ) : (
+            <span className="w-5 shrink-0 text-center text-muted-foreground" aria-hidden="true">·</span>
+          )}
+          <span className="text-xs text-muted-foreground w-24 shrink-0 truncate">{node.kind === 'session' ? 'session' : (node.subagentType ?? 'sub-agent')}</span>
+          <span className="font-medium truncate min-w-0" title={node.fullName}>{node.name}</span>
+          <span className="font-mono text-xs text-muted-foreground shrink-0" title={node.id}>{node.id.slice(0, 8)}</span>
+          <span className={`px-1.5 py-0.5 rounded text-xs shrink-0 ${STATUS_STYLE[node.status] ?? ''}`}>{node.status}</span>
+          {node.unread && <span className="px-1.5 py-0.5 rounded text-xs shrink-0 bg-purple-500/20 text-purple-400" title="Agent replied and the session has been quiet for 5+ min (heuristic)">unread</span>}
+          {node.needsInput && <span className="px-1.5 py-0.5 rounded text-xs shrink-0 bg-red-500/20 text-red-400 whitespace-nowrap">needs input</span>}
+        </div>
+        <div className="ml-auto flex flex-wrap justify-end items-center gap-x-4 text-xs text-muted-foreground whitespace-nowrap">
           <span>{node.model ?? '-'}</span>
           <span title={`in ${node.tokens.input} / out ${node.tokens.output} (shown). Cache read ${node.tokens.cacheRead.toLocaleString()} / cache write ${node.tokens.cacheCreate.toLocaleString()} (not counted)`}>
-            {fmtTokens(node.tokens.total)} tok <span className="opacity-60">+{fmtTokens(node.tokens.cacheRead + node.tokens.cacheCreate)} cache</span>
+            {fmtTokens(node.tokens.total)} tok +{fmtTokens(node.tokens.cacheRead + node.tokens.cacheCreate)} cache
           </span>
-          <span title={`Last request: ${node.contextTokens ?? 0} tokens of ${node.contextLimit} window`}>
+          <span title={`Last request: ${(node.contextTokens ?? 0).toLocaleString()} tokens of a ${fmtTokens(node.contextLimit)} window`}>
             ctx {node.contextPercent === null ? '-' : `${node.contextPercent}%`}
           </span>
-          <span title={node.costUsd === null ? 'Estimated from token usage and the price table' : 'Reported by Claude Code (session total incl. sub-agents)'}>
-            {node.costUsd !== null ? `$${node.costUsd.toFixed(2)}` : node.costEstimateUsd > 0 ? `~$${node.costEstimateUsd.toFixed(2)}` : ''}
-          </span>
+          <span title={costHint(node)}>{costText(node)}</span>
           <span>{fmtAgo(node.lastActivityAt, now)}</span>
-        </span>
+        </div>
       </div>
       {open && node.children.map((c) => <NodeRow key={c.id} node={c} depth={depth + 1} now={now} />)}
     </div>
@@ -97,7 +121,7 @@ export function AgentHierarchyPanel() {
 
   return (
     <div className="p-4 space-y-3">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold">Agent Tree</h2>
         <span className="text-xs text-muted-foreground">machine &gt; sessions &gt; sub-agents (read-only, from local Claude Code transcripts)</span>
         <div className="ml-auto flex items-center gap-2 text-sm">
@@ -119,7 +143,7 @@ export function AgentHierarchyPanel() {
         <>
           <div className="text-xs text-muted-foreground">
             {data.totals.sessions} sessions, {data.totals.subagents} sub-agents, {data.totals.running} running, {data.totals.needsInput} need input.
-            Unread is a heuristic. Mac, cloud and Duet sources are not available yet.
+            Unread is a heuristic. Costs are estimates at API list prices.
           </div>
           {data.machines.map((m) => (
             <div key={m.id}>
