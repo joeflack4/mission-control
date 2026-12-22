@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/**
+ * Write a made-up Claude Code home for demos, screenshots and manual testing.
+ *
+ *   node scripts/demo/make-claude-home.mjs <outDir>
+ *   MC_CLAUDE_HOME=<outDir> pnpm dev
+ *
+ * Everything in it is invented. Timestamps and file mtimes are relative to now, so
+ * "running" sessions turn idle a few minutes after generating: run it again to refresh.
+ * <outDir> must be new, empty, or an earlier output of this script.
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+
+const MARKER = '.mc-demo-home'
+const OPUS = 'claude-opus-5-6'
+const SONNET = 'claude-sonnet-5-6'
+const HAIKU = 'claude-haiku-5-5'
+const MINUTE = 60_000
+const NOW = Date.now()
+
+const out = process.argv[2]
+if (!out) {
+  console.error('usage: node scripts/demo/make-claude-home.mjs <outDir>')
+  process.exit(1)
+}
+const home = path.resolve(out)
+if (fs.existsSync(home) && fs.readdirSync(home).length > 0 && !fs.existsSync(path.join(home, MARKER))) {
+  console.error(`refusing to write into ${home}: it is not empty and not a demo home`)
+  process.exit(1)
+}
+fs.mkdirSync(home, { recursive: true })
+fs.writeFileSync(path.join(home, MARKER), 'Made-up Claude home written by scripts/demo/make-claude-home.mjs\n')
+fs.rmSync(path.join(home, 'projects'), { recursive: true, force: true })
+
+const uuid = (n) => `de000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+let counter = 0
+const nextId = (prefix) => `${prefix}_demo${String(++counter).padStart(6, '0')}`
+
+/** One transcript being written. `at` arguments are minutes before now. */
+function transcript({ sessionId, project, branch, agentId }) {
+  const cwd = `/Users/demo/projects/${project}`
+  const lines = []
+  let lastAt = 0
+  const push = (at, entry) => {
+    lastAt = at
+    lines.push({
+      parentUuid: lines.at(-1)?.uuid ?? null,
+      isSidechain: Boolean(agentId),
+      ...(agentId ? { agentId } : {}),
+      userType: 'external',
+      cwd,
+      sessionId,
+      gitBranch: branch,
+      uuid: nextId('line'),
+      timestamp: new Date(NOW - at * MINUTE).toISOString(),
+      ...entry,
+    })
+  }
+
+  /** One API response: a line per content block, each repeating the response's id and usage. */
+  const respond = (at, { model, blocks, context, output, stop = 'end_turn' }) => {
+    const id = nextId('msg')
+    const written = Math.round(context * 0.06)
+    const usage = {
+      input_tokens: 40 + (counter % 30),
+      output_tokens: output,
+      cache_read_input_tokens: context - written,
+      cache_creation_input_tokens: written,
+      cache_creation: { ephemeral_5m_input_tokens: written, ephemeral_1h_input_tokens: 0 },
+    }
+    for (const block of blocks) {
+      push(at, { type: 'assistant', message: { id, type: 'message', role: 'assistant', model, content: [block], stop_reason: stop, usage } })
+    }
+  }
+  const thinking = { type: 'thinking', thinking: '' }
+  const text = (t) => ({ type: 'text', text: t })
+  const tool = (name, input) => ({ type: 'tool_use', id: nextId('toolu'), name, input })
+
+  return {
+    lines,
+    lastAt: () => lastAt,
+    user(at, content) {
+      push(at, { type: 'user', message: { role: 'user', content } })
+    },
+    /** The assistant runs a tool and gets its result. */
+    work(at, model, context, output, say = 'Looking at the code.') {
+      const call = tool('Bash', { command: 'pnpm test' })
+      respond(at, { model, context, output, stop: 'tool_use', blocks: [thinking, text(say), call] })
+      push(at, { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'ok' }] } })
+    },
+    reply(at, model, context, output, say) {
+      respond(at, { model, context, output, blocks: [thinking, text(say)] })
+    },
+    ask(at, model, context, output, question, options) {
+      const call = tool('AskUserQuestion', { questions: [{ question, options: options.map((label) => ({ label })) }] })
+      respond(at, { model, context, output, stop: 'tool_use', blocks: [thinking, call] })
+    },
+    spawn(at, model, context, child, description, agentType) {
+      const call = tool('Agent', { description, subagent_type: agentType })
+      respond(at, { model, context, output: 600, stop: 'tool_use', blocks: [text(`Delegating: ${description}.`), call] })
+      push(at, {
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'started' }] },
+        toolUseResult: { status: 'async_launched', agentId: child, description },
+      })
+    },
+  }
+}
+
+function writeFile(file, body, at) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, body)
+  const time = new Date(NOW - at * MINUTE)
+  fs.utimesSync(file, time, time)
+}
+
+const jsonl = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n'
+const projectDir = (project) => path.join(home, 'projects', `-Users-demo-projects-${project}`)
+
+function save({ n, project, branch = 'main', title, main, agents = [] }) {
+  const sessionId = uuid(n)
+  const dir = projectDir(project)
+  writeFile(path.join(dir, `${sessionId}.jsonl`), jsonl(main.lines), main.lastAt())
+  if (title) writeFile(path.join(dir, sessionId, 'custom-title.json'), JSON.stringify({ customTitle: title }), main.lastAt())
+  for (const a of agents) {
+    const base = path.join(dir, sessionId, 'subagents', `agent-${a.id}`)
+    writeFile(`${base}.jsonl`, jsonl(a.t.lines), a.t.lastAt())
+    const meta = { agentType: a.type, description: a.description, spawnDepth: a.depth ?? 1, model: a.model, ...(a.finished ? { finished: true } : {}) }
+    writeFile(`${base}.meta.json`, JSON.stringify(meta), a.t.lastAt())
+  }
+}
+
+const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(n), project, branch, agentId: id })
+
+// 1. Running orchestrator with sub-agents, one of them nested two deep.
+{
+  const project = 'recipe-box'
+  const branch = 'feat/meal-planner'
+  const main = transcript({ sessionId: uuid(1), project, branch })
+  main.user(95, 'Add a weekly meal planner to Recipe Box. Priya wants to drag recipes onto days.')
+  main.work(93, OPUS, 48_000, 1_400, 'Reading the recipe model and routes.')
+  main.spawn(88, OPUS, 92_000, 'a1planner0001', 'Design the meal plan data model', 'Plan')
+  main.spawn(70, OPUS, 160_000, 'a1planner0002', 'Build the drag and drop week view', 'general-purpose')
+  main.work(40, OPUS, 240_000, 2_200, 'Wiring the planner into the navigation.')
+  main.spawn(18, OPUS, 310_000, 'a1planner0004', 'Write end-to-end tests for the planner', 'general-purpose')
+  main.work(0.4, OPUS, 388_000, 1_800, 'Checking how the sub-agents are doing.')
+
+  const design = agent(1, project, 'a1planner0001', branch)
+  design.user(88, 'Design the meal plan data model.')
+  design.work(84, SONNET, 52_000, 2_600)
+  design.reply(80, SONNET, 64_000, 3_100, 'The model is ready: one row per day and meal slot.')
+
+  const view = agent(1, project, 'a1planner0002', branch)
+  view.user(70, 'Build the drag and drop week view.')
+  view.work(64, SONNET, 58_000, 4_200)
+  view.spawn(55, SONNET, 110_000, 'a1planner0003', 'Find where recipe cards are rendered', 'Explore')
+  view.work(20, SONNET, 182_000, 5_600)
+  view.work(0.6, SONNET, 236_000, 3_900, 'Adjusting keyboard dragging.')
+
+  const explore = agent(1, project, 'a1planner0003', branch)
+  explore.user(55, 'Find where recipe cards are rendered.')
+  explore.work(54, HAIKU, 36_000, 900)
+  explore.reply(52, HAIKU, 61_000, 700, 'Recipe cards are rendered in RecipeCard and RecipeGrid.')
+
+  const tests = agent(1, project, 'a1planner0004', branch)
+  tests.user(18, 'Write end-to-end tests for the planner.')
+  tests.work(9, SONNET, 47_000, 2_400)
+  tests.work(0.3, SONNET, 88_000, 1_900, 'Running the new tests.')
+
+  save({
+    n: 1, project, branch, title: 'Weekly meal planner', main,
+    agents: [
+      { id: 'a1planner0001', t: design, type: 'Plan', description: 'Design the meal plan data model', model: SONNET, finished: true },
+      { id: 'a1planner0002', t: view, type: 'general-purpose', description: 'Build the drag and drop week view', model: SONNET },
+      { id: 'a1planner0003', t: explore, type: 'Explore', description: 'Find where recipe cards are rendered', model: HAIKU, depth: 2, finished: true },
+      { id: 'a1planner0004', t: tests, type: 'general-purpose', description: 'Write end-to-end tests for the planner', model: SONNET },
+    ],
+  })
+}
+
+// 2. Waiting on a question.
+{
+  const project = 'trail-notes'
+  const main = transcript({ sessionId: uuid(2), project, branch: 'feat/offline-maps' })
+  main.user(46, 'Make the map work offline. Marco loses signal on most of his hikes.')
+  main.work(42, OPUS, 66_000, 1_900)
+  main.spawn(36, OPUS, 98_000, 'a2maps000001', 'Compare offline tile formats', 'Explore')
+  main.ask(8, OPUS, 142_000, 900, 'Should offline maps cover only saved trails, or the whole region?', ['Saved trails', 'Whole region'])
+
+  const tiles = agent(2, project, 'a2maps000001', 'feat/offline-maps')
+  tiles.user(36, 'Compare offline tile formats.')
+  tiles.work(33, HAIKU, 41_000, 1_100)
+  tiles.reply(30, HAIKU, 72_000, 1_300, 'Vector tiles are about a fifth of the size of raster tiles.')
+
+  save({
+    n: 2, project, branch: 'feat/offline-maps', title: 'Offline map tiles', main,
+    agents: [{ id: 'a2maps000001', t: tiles, type: 'Explore', description: 'Compare offline tile formats', model: HAIKU, finished: true }],
+  })
+}
+
+// 3. Replied and not read yet. No custom title: the first prompt names it.
+{
+  const project = 'plant-pal'
+  const main = transcript({ sessionId: uuid(3), project, branch: 'main' })
+  main.user(58, 'Why do watering reminders fire twice for Aiko?')
+  main.work(52, SONNET, 38_000, 1_200)
+  main.work(40, SONNET, 71_000, 1_600)
+  main.reply(26, SONNET, 84_000, 2_100, 'Fixed: the reminder was scheduled both on save and on app start.')
+  save({ n: 3, project, main })
+}
+
+// 4. Idle, already read.
+{
+  const project = 'budget-garden'
+  const main = transcript({ sessionId: uuid(4), project, branch: 'chore/tidy' })
+  main.user(75, 'Tidy up the CSV import for Sam.')
+  main.work(68, SONNET, 29_000, 1_000)
+  main.reply(50, SONNET, 44_000, 1_500, 'The import now skips blank rows and reports bad dates.')
+  main.user(42, 'Thanks, that is all for now.')
+  save({ n: 4, project, branch: 'chore/tidy', title: 'CSV import cleanup', main })
+}
+
+// 5 and 6. A session and a fork of it. The fork starts with copied lines that keep
+// the original sessionId, and a copy of the sub-agent file.
+{
+  const project = 'recipe-box'
+  const main = transcript({ sessionId: uuid(5), project, branch: 'feat/search' })
+  main.user(3 * 1440 + 200, 'Recipe search misses plurals. Make "tomatoes" find "tomato".')
+  main.work(3 * 1440 + 190, OPUS, 54_000, 1_700)
+  main.spawn(3 * 1440 + 180, OPUS, 96_000, 'a5search00001', 'Measure search quality on sample queries', 'general-purpose')
+  main.reply(3 * 1440 + 120, OPUS, 130_000, 2_400, 'Stemming fixes plurals. SQLite full-text search would rank better.')
+  const shared = main.lines.length
+
+  const measure = agent(5, project, 'a5search00001', 'feat/search')
+  measure.user(3 * 1440 + 180, 'Measure search quality on sample queries.')
+  measure.work(3 * 1440 + 170, SONNET, 63_000, 2_800)
+  measure.reply(3 * 1440 + 160, SONNET, 90_000, 1_900, '17 of 20 sample queries now find the right recipe.')
+  const agents = [{ id: 'a5search00001', t: measure, type: 'general-purpose', description: 'Measure search quality on sample queries', model: SONNET, finished: true }]
+
+  main.user(3 * 1440 + 100, 'Keep stemming for now. Ship it.')
+  main.reply(3 * 1440 + 60, OPUS, 150_000, 1_100, 'Shipped on the search branch.')
+  save({ n: 5, project, branch: 'feat/search', title: 'Recipe search plurals', main, agents })
+
+  const fork = transcript({ sessionId: uuid(6), project, branch: 'spike/fts' })
+  fork.lines.push(...main.lines.slice(0, shared))
+  fork.user(2 * 1440 + 90, 'Try SQLite full-text search instead and compare.')
+  fork.work(2 * 1440 + 80, OPUS, 176_000, 2_600)
+  fork.reply(2 * 1440 + 30, OPUS, 214_000, 2_900, 'Full-text search finds 19 of 20 queries. Do you want me to switch?')
+  save({ n: 6, project, branch: 'spike/fts', title: 'Recipe search: full-text spike', main: fork, agents })
+}
+
+// 7. A week old, mostly Haiku, with prompts over its 100k price step.
+{
+  const project = 'chess-club'
+  const main = transcript({ sessionId: uuid(7), project, branch: 'main' })
+  main.user(6 * 1440 + 80, 'Generate Swiss pairings for the club night. Lena runs it on Thursdays.')
+  main.work(6 * 1440 + 74, HAIKU, 58_000, 1_800)
+  main.work(6 * 1440 + 60, HAIKU, 126_000, 2_300)
+  main.spawn(6 * 1440 + 50, HAIKU, 148_000, 'a7chess000001', 'Check pairing rules against past rounds', 'general-purpose')
+  main.reply(6 * 1440 + 20, HAIKU, 171_000, 1_400, 'Pairings are ready and nobody repeats an opponent.')
+
+  const rules = agent(7, project, 'a7chess000001')
+  rules.user(6 * 1440 + 50, 'Check pairing rules against past rounds.')
+  rules.work(6 * 1440 + 45, HAIKU, 67_000, 900)
+  rules.reply(6 * 1440 + 30, HAIKU, 104_000, 800, 'All past rounds follow the rules.')
+
+  save({
+    n: 7, project, title: 'Swiss pairings', main,
+    agents: [{ id: 'a7chess000001', t: rules, type: 'general-purpose', description: 'Check pairing rules against past rounds', model: HAIKU, finished: true }],
+  })
+}
+
+// 8. Nine days old.
+{
+  const project = 'bike-log'
+  const main = transcript({ sessionId: uuid(8), project, branch: 'fix/units' })
+  main.user(9 * 1440 + 130, 'Distances show in miles for Tomas even with kilometres selected.')
+  main.work(9 * 1440 + 120, SONNET, 33_000, 1_100)
+  main.work(9 * 1440 + 100, SONNET, 57_000, 1_700)
+  main.reply(9 * 1440 + 90, SONNET, 69_000, 900, 'The chart ignored the unit setting. It reads it now.')
+  save({ n: 8, project, branch: 'fix/units', title: 'Distance units bug', main })
+}
+
+console.log(`Demo Claude home written to ${home}`)
