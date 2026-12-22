@@ -18,7 +18,7 @@ import { basename, join } from 'path'
 import { config } from './config'
 import { getDatabase } from './db'
 import { logger } from './logger'
-import { attributeUsage, toUsageRecord, type TranscriptUsage, type UsageRecord } from './claude-usage'
+import { attributeUsage, chargeResponses, toUsageRecord, type ChargedResponse, type TranscriptUsage, type UsageRecord } from './claude-usage'
 
 // Skip JSONL files larger than this to avoid excessive I/O
 const DEFAULT_MAX_SESSION_FILE_BYTES = 50 * 1024 * 1024 // 50 MB
@@ -299,17 +299,18 @@ function listSubagentFiles(sessionDir: string): string[] {
   }
 }
 
-/** Scan all Claude Code projects and discover sessions */
-export async function scanClaudeSessions(): Promise<SessionStats[]> {
+/** Read every transcript (unchanged ones come from the cache). */
+async function readTranscripts(): Promise<{ parsedFiles: ParsedSessionFile[]; usageFiles: TranscriptUsage[] }> {
+  const none = { parsedFiles: [], usageFiles: [] }
   const claudeHome = config.claudeHome
-  if (!claudeHome) return []
+  if (!claudeHome) return none
 
   const projectsDir = join(claudeHome, 'projects')
   let projectDirs: string[]
   try {
     projectDirs = readdirSync(projectsDir)
   } catch {
-    return [] // No projects directory — Claude Code not installed or never used
+    return none // No projects directory — Claude Code not installed or never used
   }
 
   const parsedFiles: ParsedSessionFile[] = []
@@ -350,9 +351,10 @@ export async function scanClaudeSessions(): Promise<SessionStats[]> {
         parseSessionFile(filePath, projectSlug, fileStat.mtimeMs, fileStat.size))
       if (!parsed) continue
       parsedFiles.push(parsed)
-      const { sessionId } = parsed.stats
-      usageFiles.push({ sessionId, subagent: false, records: parsed.records })
-      usageFiles.push({ sessionId, subagent: true, records: parsed.sidechainRecords })
+      const { sessionId, projectPath } = parsed.stats
+      const project = projectPath?.split(/[\\/]/).filter(Boolean).pop() || projectSlug
+      usageFiles.push({ sessionId, project, subagent: false, records: parsed.records })
+      usageFiles.push({ sessionId, project, subagent: true, records: parsed.sidechainRecords })
 
       for (const subagentPath of listSubagentFiles(join(projectDir, sessionId))) {
         try {
@@ -360,7 +362,7 @@ export async function scanClaudeSessions(): Promise<SessionStats[]> {
           if (subagentStat.size > MAX_SESSION_FILE_BYTES) continue
           seenFiles.add(subagentPath)
           const records = await cached(subagentPath, subagentStat, () => readSubagentUsage(subagentPath))
-          if (records) usageFiles.push({ sessionId, subagent: true, records })
+          if (records) usageFiles.push({ sessionId, project, subagent: true, records })
         } catch {
           continue // file disappeared between readdir and stat
         }
@@ -372,6 +374,17 @@ export async function scanClaudeSessions(): Promise<SessionStats[]> {
     if (!seenFiles.has(filePath)) fileCache.delete(filePath)
   }
 
+  return { parsedFiles, usageFiles }
+}
+
+/** Every response in every transcript, each charged to exactly one session. */
+export async function scanClaudeResponses(): Promise<ChargedResponse[]> {
+  return chargeResponses((await readTranscripts()).usageFiles)
+}
+
+/** Scan all Claude Code projects and discover sessions */
+export async function scanClaudeSessions(): Promise<SessionStats[]> {
+  const { parsedFiles, usageFiles } = await readTranscripts()
   const usage = attributeUsage(usageFiles)
   const round = (usd: number) => Math.round(usd * 10000) / 10000
   return parsedFiles.map(({ stats, lastActivityMs }) => {
