@@ -93,6 +93,10 @@
       "description": "Release and version checking"
     },
     {
+      "name": "Sync",
+      "description": "Updates between copies of this app"
+    },
+    {
       "name": "Docs",
       "description": "API documentation"
     }
@@ -3001,6 +3005,478 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/sync/updates": {
+      "post": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Receive a computer's usage, sessions and claim results",
+        "description": "Only on a copy started with MC_SYNC_RECEIVE=1. Takes a computer key as a bearer token and nothing else. At most 1,000 items and 4 MB; unlisted fields are refused.",
+        "operationId": "receiveSyncUpdate",
+        "security": [
+          {
+            "computerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "const": 1
+                  },
+                  "responses": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "sessionId": {
+                          "type": "string"
+                        },
+                        "subagent": {
+                          "type": "boolean"
+                        },
+                        "at": {
+                          "type": "integer"
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "usage": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "input": {
+                              "type": "integer"
+                            },
+                            "output": {
+                              "type": "integer"
+                            },
+                            "cacheRead": {
+                              "type": "integer"
+                            },
+                            "cacheWrite": {
+                              "type": "integer"
+                            },
+                            "cacheWrite1h": {
+                              "type": "integer"
+                            },
+                            "webSearches": {
+                              "type": "integer"
+                            },
+                            "fast": {
+                              "type": "boolean"
+                            },
+                            "usOnly": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "input",
+                            "output",
+                            "cacheRead",
+                            "cacheWrite",
+                            "cacheWrite1h",
+                            "webSearches",
+                            "fast",
+                            "usOnly"
+                          ]
+                        },
+                        "skill": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "task": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sessionId",
+                        "subagent",
+                        "at",
+                        "model",
+                        "usage",
+                        "skill",
+                        "task"
+                      ]
+                    }
+                  },
+                  "sessions": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "project": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startedAt": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "lastActivityAt": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "running",
+                            "idle",
+                            "asleep",
+                            "finished"
+                          ]
+                        },
+                        "subagents": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "project",
+                        "model",
+                        "startedAt",
+                        "lastActivityAt",
+                        "status",
+                        "subagents"
+                      ]
+                    }
+                  },
+                  "claims": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "sessionId": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "claimedAt": {
+                          "type": "integer"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "evidenceUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dismissed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sessionId",
+                        "kind",
+                        "result",
+                        "claimedAt",
+                        "reason",
+                        "evidenceUrl",
+                        "dismissed"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "version",
+                  "responses",
+                  "sessions",
+                  "claims"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored"
+          },
+          "400": {
+            "description": "A field is missing, unlisted or out of bounds"
+          },
+          "401": {
+            "description": "No valid computer key"
+          },
+          "404": {
+            "description": "Receiving is off"
+          },
+          "413": {
+            "description": "Body over 4 MB"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        }
+      }
+    },
+    "/api/sync/computers": {
+      "get": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Computers that send to this copy, with their totals",
+        "description": "{ receiving: false } unless this copy receives.",
+        "operationId": "listSyncComputers",
+        "responses": {
+          "200": {
+            "description": "Computers and totals"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Add a computer, replace its key or cancel it",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused. A new key is in the answer, this once.",
+        "operationId": "changeSyncComputer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "add",
+                      "new_key",
+                      "cancel"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Receiving is off, or no such computer"
+          },
+          "409": {
+            "description": "Name already listed"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/sync/settings": {
+      "get": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "This copy's connection to another copy and its last sync",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused. Says only whether a key is set.",
+        "operationId": "getSyncSettings",
+        "responses": {
+          "200": {
+            "description": "Settings and last result"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Change the connection to another copy",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused. A new address drops the stored key and service token.",
+        "operationId": "updateSyncSettings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "intervalMinutes": {
+                    "enum": [
+                      0,
+                      5,
+                      15,
+                      60
+                    ]
+                  },
+                  "serviceToken": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "clientId": {
+                        "type": "string"
+                      },
+                      "clientSecret": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settings"
+          },
+          "400": {
+            "description": "Not a valid setting"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/sync/run": {
+      "post": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Sync now",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
+        "operationId": "runSync",
+        "responses": {
+          "200": {
+            "description": "The result, whether it worked or not"
+          },
+          "409": {
+            "description": "A sync is already running"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/sync/preview": {
+      "get": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "What the next sync would send",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused. Sends nothing.",
+        "operationId": "previewSync",
+        "responses": {
+          "200": {
+            "description": "Counts and a sample"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
           }
         }
       }
@@ -12466,6 +12942,11 @@
   },
   "components": {
     "securitySchemes": {
+      "computerKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A key for one computer. Works only on /api/sync/updates."
+      },
       "sessionCookie": {
         "type": "apiKey",
         "in": "cookie",
