@@ -56,6 +56,7 @@ const MultiGatewayPanel = dynamic(() => import('@/components/panels/multi-gatewa
 const GatewayControlPanel = dynamic(() => import('@/components/panels/gateway-control-panel').then(mod => mod.GatewayControlPanel), { loading: panelLoading })
 const SuperAdminPanel = dynamic(() => import('@/components/panels/super-admin-panel').then(mod => mod.SuperAdminPanel), { loading: panelLoading })
 const AgentHierarchyPanel = dynamic(() => import('@/components/panels/agent-hierarchy-panel').then(mod => mod.AgentHierarchyPanel), { loading: panelLoading })
+const ClaimsPanel = dynamic(() => import('@/components/panels/claims-panel').then(mod => mod.ClaimsPanel), { loading: panelLoading })
 const OfficePanel = dynamic(() => import('@/components/panels/office-panel').then(mod => mod.OfficePanel), { loading: panelLoading })
 const GitHubSyncPanel = dynamic(() => import('@/components/panels/github-sync-panel').then(mod => mod.GitHubSyncPanel), { loading: panelLoading })
 const SkillsPanel = dynamic(() => import('@/components/panels/skills-panel').then(mod => mod.SkillsPanel), { loading: panelLoading })
@@ -630,6 +631,8 @@ function ContentRouter({ tab }: { tab: string }) {
       return <GitHubSyncPanel />
     case 'agent-hierarchy':
       return <AgentHierarchyPanel />
+    case 'claims':
+      return <ClaimsPanel />
     case 'office':
       return <OfficePanel />
     case 'monitor':
