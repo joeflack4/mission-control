@@ -40,6 +40,11 @@ describe('extractClaims', () => {
     expect(kinds(text)).toEqual([])
   })
 
+  it('shows the sentence without link addresses and code marks', () => {
+    const [claim] = extractClaims('Merged: **PR [#12](https://github.com/demo/app/pull/12)** was merged into `main`.')
+    expect(claim.sentence).toBe('Merged: PR #12 was merged into main.')
+  })
+
   it('judges each part of a sentence on its own', () => {
     expect(kinds('PR #12 is merged, but PR #13 is not merged.')).toEqual(['pr_merged #12'])
     expect(kinds('Issues: #3 and issue #5 are closed. #4 stays open.')).toEqual(['issue_closed #5'])

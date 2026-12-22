@@ -192,7 +192,7 @@ async function repoOfFolder(folder: string): Promise<string | null> {
 
 let running: Promise<number> | null = null
 
-/** Check every claim that isn't settled yet, newest first. Returns how many were checked. */
+/** Check claims that aren't settled yet: new ones first, then the longest since a check. Returns how many were checked. */
 export function checkOpenClaims(deps: CheckDeps = defaultDeps()): Promise<number> {
   running ??= runChecks(deps).finally(() => { running = null })
   return running
@@ -204,7 +204,7 @@ async function runChecks(deps: CheckDeps): Promise<number> {
   const rows = db.prepare(`
     SELECT * FROM claude_claims
     WHERE dismissed = 0 AND (result IS NULL OR result = 'unchecked')
-    ORDER BY checked_at IS NOT NULL, claimed_at DESC
+    ORDER BY checked_at IS NOT NULL, checked_at, claimed_at DESC
     LIMIT ?
   `).all(MAX_CHECKS_PER_RUN) as ClaimRow[]
   const save = db.prepare('UPDATE claude_claims SET result = ?, reason = ?, evidence_url = ?, checked_at = ? WHERE id = ?')
