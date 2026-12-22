@@ -254,14 +254,14 @@ export function CostTrackerPanel() {
             <h1 className="text-3xl font-bold text-foreground">{t('title')}</h1>
             <p className="text-muted-foreground mt-1">{t('subtitle')}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {/* View tabs */}
             <div className="flex rounded-lg border border-border overflow-hidden">
               {(['claude', 'overview', 'agents', 'sessions', 'tasks'] as const).filter(v => v !== 'claude' || !claudeDenied).map(v => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`px-2 sm:px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                     view === v ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground'
                   }`}
                 >
