@@ -10,6 +10,11 @@ export interface ModelPricing {
   cacheWrite1hPerMTok?: number
   /** Fast mode multiplies every rate by this. Absent when the model has no fast mode. */
   fastMultiplier?: number
+  /**
+   * First day (UTC, YYYY-MM-DD) this price applies, when a model's price has changed.
+   * Absent means from the start.
+   */
+  validFrom?: string
   /** Prices for requests whose whole prompt (including cache) is over `overPromptTokens`. */
   longPrompt?: { overPromptTokens: number; pricing: ModelPricing }
 }
@@ -27,8 +32,12 @@ const LOCAL_MODEL_PRICING: ModelPricing = { inputPerMTok: 0, outputPerMTok: 0 }
  * Claude models, by model ID without a provider prefix.
  * Verified 2026-12-21 against https://platform.claude.com/docs/en/about-claude/pricing.
  * Cache reads are 0.1x input unless the model lists its own rate.
+ *
+ * When a price changes, don't overwrite the row: make the model's entry a list, keep
+ * the old row, and add the new one with `validFrom`. Older use keeps its old price.
+ * No change is recorded yet, so every model has one row.
  */
-const CLAUDE_PRICING: Record<string, ModelPricing> = {
+export const CLAUDE_PRICING: Record<string, ModelPricing | ModelPricing[]> = {
   'claude-fable-5-2': { inputPerMTok: 8, outputPerMTok: 40, cacheReadPerMTok: 0.2, fastMultiplier: 2 },
   'claude-mythos-5-2': { inputPerMTok: 8, outputPerMTok: 40, cacheReadPerMTok: 0.2, fastMultiplier: 2 },
   'claude-fable-5-1': { inputPerMTok: 10, outputPerMTok: 50, cacheReadPerMTok: 0.25 },
@@ -81,17 +90,27 @@ const MODEL_PRICING: Record<string, ModelPricing> = {
 // "-latest", a Bedrock/Vertex revision, or the "[1m]" context marker.
 const CLAUDE_SUFFIX = /^(?:[-@]\d{8})?(?:-latest)?(?:-v\d+(?::\d+)?)?(?:\[1m\])?$/
 
+/** The row in force at `at` (epoch ms). Without a time, the newest one. */
+function priceAt(entry: ModelPricing | ModelPricing[], at?: number): ModelPricing {
+  if (!Array.isArray(entry)) return entry
+  const rows = [...entry].sort((a, b) => (a.validFrom ?? '').localeCompare(b.validFrom ?? ''))
+  if (!at) return rows[rows.length - 1]
+  const day = new Date(at).toISOString().slice(0, 10)
+  // Use from before the first dated row takes the earliest price there is.
+  return rows.findLast(row => (row.validFrom ?? '') <= day) ?? rows[0]
+}
+
 /**
  * Price of a Claude model, or null when it isn't in the table. A model that is
  * merely similar (say, a new point release) returns null rather than a guess.
  */
-export function findClaudePricing(modelName: string): ModelPricing | null {
+export function findClaudePricing(modelName: string, at?: number): ModelPricing | null {
   const normalized = modelName.trim().toLowerCase()
   const start = normalized.indexOf('claude-')
   if (start < 0) return null
   const id = normalized.slice(start)
-  for (const [model, pricing] of Object.entries(CLAUDE_PRICING)) {
-    if (id.startsWith(model) && CLAUDE_SUFFIX.test(id.slice(model.length))) return pricing
+  for (const [model, entry] of Object.entries(CLAUDE_PRICING)) {
+    if (id.startsWith(model) && CLAUDE_SUFFIX.test(id.slice(model.length))) return priceAt(entry, at)
   }
   return null
 }
@@ -154,9 +173,10 @@ const US_ONLY_MULTIPLIER = 1.1
 /**
  * API list price of one response in USD, or null when the model has no known price.
  * Price each response separately: Haiku 5.5 rates depend on that request's prompt size.
+ * `at` is when the response was made (epoch ms), for models whose price has changed.
  */
-export function calculateClaudeUsageCost(modelName: string, usage: ClaudeUsage): number | null {
-  const base = findClaudePricing(modelName)
+export function calculateClaudeUsageCost(modelName: string, usage: ClaudeUsage, at?: number): number | null {
+  const base = findClaudePricing(modelName, at)
   if (!base) return null
 
   const prompt = usage.input + usage.cacheRead + usage.cacheWrite

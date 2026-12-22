@@ -11,6 +11,7 @@
  * started them.
  */
 
+import type { SkillMarks } from './claude-skills'
 import { calculateClaudeUsageCost, type ClaudeUsage } from './token-pricing'
 
 export interface UsageRecord {
@@ -21,6 +22,10 @@ export interface UsageRecord {
   /** Epoch ms, or 0 when the line has no timestamp. */
   at: number
   usage: ClaudeUsage
+  /** What the response's lines say about skills (see claude-skills.ts). */
+  marks?: SkillMarks
+  /** Skill the response belongs to, as recorded; renamed skills aren't joined yet. */
+  skill?: string | null
 }
 
 export interface TranscriptUsage {
@@ -29,6 +34,8 @@ export interface TranscriptUsage {
   subagent: boolean
   /** Last part of the session's working directory. */
   project?: string
+  /** Scheduled task the session is a run of. */
+  task?: string | null
   records: UsageRecord[]
 }
 
@@ -37,6 +44,7 @@ export interface ChargedResponse {
   sessionId: string
   subagent: boolean
   project: string
+  task?: string | null
   record: UsageRecord
 }
 
@@ -88,7 +96,7 @@ function addRecord(totals: UsageTotals, record: UsageRecord): void {
   const input = usage.input + usage.cacheRead + usage.cacheWrite
   totals.inputTokens += input
   totals.outputTokens += usage.output
-  const cost = calculateClaudeUsageCost(record.model ?? '', usage)
+  const cost = calculateClaudeUsageCost(record.model ?? '', usage, record.at)
   if (cost === null) totals.unpricedTokens += input + usage.output
   else totals.cost += cost
 }
@@ -112,6 +120,7 @@ export function chargeResponses(files: TranscriptUsage[]): ChargedResponse[] {
     sessionId: file.sessionId,
     subagent: file.subagent,
     project: file.project ?? '',
+    task: file.task,
     record,
   }))
 }

@@ -429,8 +429,8 @@ function chargeResponses(loaded: LoadedSession[], sessionIds: Set<string>): Map<
 }
 
 function addUsage(node: HierarchyNode, records: UsageRecord[]) {
-  for (const { model, usage } of records) {
-    const cost = calculateClaudeUsageCost(model ?? '', usage)
+  for (const { model, usage, at } of records) {
+    const cost = calculateClaudeUsageCost(model ?? '', usage, at)
     if (cost === null) node.unpricedTokens += usage.input + usage.cacheRead + usage.cacheWrite + usage.output
     else node.costUsd += cost
   }
