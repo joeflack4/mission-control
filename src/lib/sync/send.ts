@@ -52,7 +52,7 @@ function changed(items: SyncItems): Pending[] {
 
 function toBody(batch: Pending[]): Update {
   const list = (kind: Kind) => batch.filter(p => p.kind === kind).map(p => p.item)
-  return { version: SYNC_VERSION, responses: list('responses'), sessions: list('sessions'), claims: list('claims') } as Update
+  return { version: SYNC_VERSION, sessions: list('sessions'), responses: list('responses'), claims: list('claims') } as Update
 }
 
 export interface Preview {
