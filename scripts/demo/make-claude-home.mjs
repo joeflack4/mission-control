@@ -5,7 +5,7 @@
  * It has invented skills for the cost-per-skill view (one under an old and a new name)
  * and one scheduled task.
  *
- *   node scripts/demo/make-claude-home.mjs <outDir>
+ *   node scripts/demo/make-claude-home.mjs <outDir> [--variant b] [--bulk <responses>]
  *   MC_CLAUDE_HOME=<outDir> pnpm dev
  *
  * Everything in it is invented, including the `demo-lab` repos that some replies claim
@@ -13,6 +13,10 @@
  * them needs a fake `gh` command, since none of the repos exist. Timestamps and file mtimes are relative to now, so
  * "running" sessions turn idle a few minutes after generating: run it again to refresh.
  * <outDir> must be new, empty, or an earlier output of this script.
+ *
+ * --variant b writes a second made-up computer: other IDs, projects, titles and sizes,
+ * so that two demo homes can be added together (for testing sync).
+ * --bulk adds one long session with that many small responses, to fill several batches.
  */
 
 import fs from 'node:fs'
@@ -25,9 +29,17 @@ const HAIKU = 'claude-haiku-5-5'
 const MINUTE = 60_000
 const NOW = Date.now()
 
-const out = process.argv[2]
+const args = process.argv.slice(2)
+const option = (name) => {
+  const at = args.indexOf(name)
+  return at < 0 ? null : args.splice(at, 2)[1]
+}
+const variant = option('--variant')
+const bulk = Number(option('--bulk') ?? 0)
+const SECOND = variant === 'b'
+const out = args[0]
 if (!out) {
-  console.error('usage: node scripts/demo/make-claude-home.mjs <outDir>')
+  console.error('usage: node scripts/demo/make-claude-home.mjs <outDir> [--variant b] [--bulk <responses>]')
   process.exit(1)
 }
 const home = path.resolve(out)
@@ -40,13 +52,31 @@ fs.writeFileSync(path.join(home, MARKER), 'Made-up Claude home written by script
 fs.rmSync(path.join(home, 'projects'), { recursive: true, force: true })
 
 const PREFIXES = ['3f9a1c2e', '7b04d8aa', 'c51e9f30', '9d27b6c4', 'e8a3015f', '52cc7d19', 'a6f0e482', '1b8d3c76']
-const uuid = (n) => `${PREFIXES[n - 1]}-0000-4000-8000-${String(n).padStart(12, '0')}`
+const uuid = (n) => `${PREFIXES[n - 1]}-0000-4000-${SECOND ? 'b' : '8'}000-${String(n).padStart(12, '0')}`
+/** The second computer works on other things, with a bit more context each time. */
+const OTHER_NAMES = {
+  'recipe-box': 'garden-planner',
+  'trail-notes': 'tide-tables',
+  'plant-pal': 'choir-book',
+  'budget-garden': 'seed-ledger',
+  'chess-club': 'quiz-night',
+  'bike-log': 'swim-log',
+  'Weekly meal planner': 'Planting calendar',
+  'Offline map tiles': 'Tide chart cache',
+  'CSV import cleanup': 'Ledger import cleanup',
+  'Recipe search plurals': 'Plant search spelling',
+  'Recipe search: full-text spike': 'Plant search: ranking spike',
+  'Swiss pairings': 'Quiz round order',
+  'Distance units bug': 'Pool length bug',
+}
+const renamed = (value) => (SECOND ? OTHER_NAMES[value] ?? value : value)
+const scale = SECOND ? 1.4 : 1
 let counter = 0
-const nextId = (prefix) => `${prefix}_demo${String(++counter).padStart(6, '0')}`
+const nextId = (prefix) => `${prefix}_demo${SECOND ? 'b' : ''}${String(++counter).padStart(6, '0')}`
 
 /** One transcript being written. `at` arguments are minutes before now. */
 function transcript({ sessionId, project, branch, agentId }) {
-  const cwd = `/Users/demo/projects/${project}`
+  const cwd = `/Users/demo/projects/${renamed(project)}`
   const lines = []
   let lastAt = 0
   let skill = null
@@ -69,6 +99,7 @@ function transcript({ sessionId, project, branch, agentId }) {
   /** One API response: a line per content block, each repeating the response's id and usage. */
   const respond = (at, { model, blocks, context, output, stop = 'end_turn' }) => {
     const id = nextId('msg')
+    context = Math.round(context * scale)
     const written = Math.round(context * 0.06)
     const usage = {
       input_tokens: 40 + (counter % 30),
@@ -134,13 +165,13 @@ function writeFile(file, body, at) {
 }
 
 const jsonl = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n'
-const projectDir = (project) => path.join(home, 'projects', `-Users-demo-projects-${project}`)
+const projectDir = (project) => path.join(home, 'projects', `-Users-demo-projects-${renamed(project)}`)
 
 function save({ n, project, branch = 'main', title, main, agents = [] }) {
   const sessionId = uuid(n)
   const dir = projectDir(project)
   writeFile(path.join(dir, `${sessionId}.jsonl`), jsonl(main.lines), main.lastAt())
-  if (title) writeFile(path.join(dir, sessionId, 'custom-title.json'), JSON.stringify({ customTitle: title }), main.lastAt())
+  if (title) writeFile(path.join(dir, sessionId, 'custom-title.json'), JSON.stringify({ customTitle: renamed(title) }), main.lastAt())
   for (const a of agents) {
     const base = path.join(dir, sessionId, 'subagents', `agent-${a.id}`)
     writeFile(`${base}.jsonl`, jsonl(a.t.lines), a.t.lastAt())
@@ -317,6 +348,14 @@ const agent = (n, project, id, branch = 'main') => transcript({ sessionId: uuid(
   main.reply(9 * 1440 + 90, SONNET, 69_000, 900, 'The chart ignored the unit setting. It reads it now. I merged demo-lab/bike-log#4.')
   main.user(9 * 1440 + 85, 'Checked, it works.')
   save({ n: 8, project, branch: 'fix/units', title: 'Distance units bug', main })
+}
+
+if (bulk > 0) {
+  const sessionId = `00000000-0000-4000-${SECOND ? 'b' : '8'}000-0000000000bb`
+  const main = transcript({ sessionId, project: 'chess-club', branch: 'main' })
+  main.user(5 * 1440, 'Check every past result.')
+  for (let i = bulk; i > 0; i--) main.reply(4 * 1440 + i / 10, HAIKU, 2_000, 50, 'Checked one more.')
+  writeFile(path.join(projectDir('chess-club'), `${sessionId}.jsonl`), jsonl(main.lines), main.lastAt())
 }
 
 console.log(`Demo Claude home written to ${home}`)
