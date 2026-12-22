@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
+import type { HookStatus } from '@/lib/off-switch/install'
+import type { Rule } from '@/lib/off-switch/rules'
+import { useMissionControl } from '@/store'
+import { OffSwitchSessionButton } from './off-switch-session-button'
 import type { HierarchyNode, HierarchyResult } from '@/lib/claude-hierarchy'
 
 const STATUS_STYLE: Record<string, string> = {
@@ -48,7 +52,13 @@ function costHint(node: HierarchyNode): string {
   return lines.join('\n')
 }
 
-function NodeRow({ node, depth, now }: { node: HierarchyNode; depth: number; now: number }) {
+/** Present only for an admin, and only while the off switch's hook works. */
+interface Switch {
+  rules: Rule[]
+  change: (body: object) => void
+}
+
+function NodeRow({ node, depth, now, offSwitch }: { node: HierarchyNode; depth: number; now: number; offSwitch?: Switch | null }) {
   const [open, setOpen] = useState(false)
   const hasKids = node.children.length > 0
   return (
@@ -89,6 +99,14 @@ function NodeRow({ node, depth, now }: { node: HierarchyNode; depth: number; now
           </span>
           <span title={costHint(node)}>{costText(node)}</span>
           <span>{fmtAgo(node.lastActivityAt, now)}</span>
+          {offSwitch && node.kind === 'session' && (
+            <OffSwitchSessionButton
+              name={node.name}
+              ruleId={offSwitch.rules.find((rule) => rule.kind === 'session' && rule.value === node.id)?.id ?? null}
+              onStop={() => offSwitch.change({ action: 'stop', kind: 'session', value: node.id })}
+              onResume={(id) => offSwitch.change({ action: 'resume', id })}
+            />
+          )}
         </div>
       </div>
       {open && node.children.map((c) => <NodeRow key={c.id} node={c} depth={depth + 1} now={now} />)}
@@ -102,7 +120,33 @@ export function AgentHierarchyPanel() {
   const [days, setDays] = useState(14)
   const [loading, setLoading] = useState(false)
 
+  const isAdmin = useMissionControl((state) => state.currentUser?.role) === 'admin'
+  const [rules, setRules] = useState<Rule[] | null>(null)
+
+  const loadSwitch = useCallback(async () => {
+    try {
+      const state = await apiFetch<{ hook: HookStatus; rules: Rule[]; broken: boolean }>('/api/off-switch')
+      setRules(state.hook.works && !state.broken ? state.rules : null)
+    } catch {
+      setRules(null)
+    }
+  }, [])
+
+  const offSwitch = isAdmin && rules ? {
+    rules,
+    change: async (body: object) => {
+      try {
+        await apiFetch('/api/off-switch', { method: 'POST', body: JSON.stringify(body) })
+        setError(null)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to change the off switch')
+      }
+      await loadSwitch()
+    },
+  } : null
+
   const load = useCallback(async () => {
+    loadSwitch()
     setLoading(true)
     try {
       const res = await apiFetch<HierarchyResult>(`/api/claude/hierarchy?days=${days}`)
@@ -113,7 +157,7 @@ export function AgentHierarchyPanel() {
     } finally {
       setLoading(false)
     }
-  }, [days])
+  }, [days, loadSwitch])
 
   useEffect(() => {
     load()
@@ -152,7 +196,7 @@ export function AgentHierarchyPanel() {
               <div className="font-semibold py-1 border-b border-border">{m.name}</div>
               {m.sessions.length === 0 && <div className="text-sm text-muted-foreground py-2">No sessions in this window.</div>}
               {m.sessions.map((s) => (
-                <NodeRow key={s.id} node={s} depth={1} now={data.generatedAt} />
+                <NodeRow key={s.id} node={s} depth={1} now={data.generatedAt} offSwitch={offSwitch} />
               ))}
             </div>
           ))}
