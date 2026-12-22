@@ -1562,6 +1562,29 @@ const migrations: Migration[] = [
         db.exec(`ALTER TABLE claude_sessions ADD COLUMN unpriced_tokens INTEGER NOT NULL DEFAULT 0`)
       }
     }
+  },
+  {
+    id: '057_claude_claims',
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS claude_claims (
+          id TEXT PRIMARY KEY,
+          session_id TEXT NOT NULL,
+          cwd TEXT,
+          kind TEXT NOT NULL,
+          target TEXT NOT NULL,
+          mentioned_repos TEXT NOT NULL DEFAULT '[]',
+          sentence TEXT NOT NULL,
+          claimed_at INTEGER NOT NULL,
+          result TEXT,
+          reason TEXT,
+          evidence_url TEXT,
+          checked_at INTEGER,
+          dismissed INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_claude_claims_claimed_at ON claude_claims(claimed_at);
+      `)
+    }
   }
 ]
 
