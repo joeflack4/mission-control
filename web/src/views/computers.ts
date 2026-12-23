@@ -44,10 +44,11 @@ export function computerTotals(content: Content, ids: number[]): { each: Map<num
 }
 
 export interface ComputersView {
-  computers: Array<ComputerState & { items: number }>
-  each: Map<number, Totals>
-  total: Totals
+  computers: Array<ComputerState & { items: number; bytes: number }>
+  /** Null until another page has loaded the content. */
+  totals: { each: Map<number, Totals>; total: Totals } | null
   maxRows: number
+  maxBytes: number
   /** This app's own address, to type into the computer's dashboard. */
   address: string
   newKey?: { name: string; key: string }
@@ -101,14 +102,14 @@ export function computersPage(view: ComputersView): Html {
         <p>On that computer, open its own dashboard, then Computers. Under "Send from this computer", enter
           <span class="mono">${view.address}</span> as the address and this key, and save.</p>
       </section>` : ''}
-    ${view.computers.length > 1 ? html`<section class="card"><h2>All computers</h2>${figures(view.total)}</section>` : ''}
+    ${view.computers.length > 1 && view.totals ? html`<section class="card"><h2>All computers</h2>${figures(view.totals.total)}</section>` : ''}
     <ul class="cards">${view.computers.map(computer => html`
       <li class="card">
         <h2>${computer.name}</h2>
         <p class="badges">${stateBadge(computer)}</p>
         <p class="note">${freshness(computer)}. ${computer.items.toLocaleString(LOCALE)} of ${view.maxRows.toLocaleString(LOCALE)} rows stored.</p>
-        ${computer.items >= view.maxRows ? html`<p class="alert">Storage is full. New items from this computer are refused.</p>` : ''}
-        ${figures(view.each.get(computer.id)!)}
+        ${computer.items >= view.maxRows || computer.bytes >= view.maxBytes ? html`<p class="alert">Storage is full. New items from this computer are refused.</p>` : ''}
+        ${view.totals ? figures(view.totals.each.get(computer.id)!) : html`<p class="note"><a href="/">Open Now</a> to load sessions and cost.</p>`}
         ${actions(computer)}
       </li>`)}
     </ul>

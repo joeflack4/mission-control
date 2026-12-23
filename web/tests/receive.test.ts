@@ -283,3 +283,54 @@ describe('the storage limit', () => {
     expect((await small.update(smallKey, body({ responses: [response('m3')] }))).status).toBe(507)
   })
 })
+
+describe('a stolen or broken key', () => {
+  it('cannot fill the database with long texts', async () => {
+    const small = await startApp({ maxBytes: 20_000 })
+    try {
+      const { key: smallKey } = await small.addComputer()
+      const long = (from: number) => Array.from({ length: 20 }, (_, i) => response(`m${from + i}`, { skill: 'x'.repeat(120), task: 'y'.repeat(120) }))
+      let reply = await small.update(smallKey, body({ responses: long(0) }))
+      for (let i = 1; reply.status === 200 && i < 10; i++) reply = await small.update(smallKey, body({ responses: long(i * 20) }))
+      expect(reply.status).toBe(507)
+      expect(JSON.parse(reply.text)).toMatchObject({ code: 'storage_full' })
+    } finally {
+      await small.close()
+    }
+  })
+
+  it('can be cancelled without loading what it sent', async () => {
+    await app.update(key, body({ responses: [response()], sessions: [session()] }))
+    const cookie = await app.cookie()
+    await app.restart()
+    app.queries.length = 0
+    expect((await app.ask({ path: '/computers', cookie })).status).toBe(200)
+    expect((await app.ask({ path: `/computers?confirm=cancel&id=${id}`, cookie })).text).toContain('Yes, cancel it')
+    expect((await app.ask({ method: 'POST', path: '/computers', body: `action=cancel&id=${id}`, cookie, origin: true })).status).toBe(303)
+    expect(app.queries.some(text => /FROM (responses|sessions|claims)/.test(text))).toBe(false)
+    expect((await app.update(key, body())).status).toBe(401)
+  })
+
+  it('stops working when it is cancelled in the database itself', async () => {
+    await app.update(key, body({ responses: [response('m1')] }))
+    await app.db.query('UPDATE computers SET revoked_at = 1')
+    expect((await app.update(key, body({ responses: [response('m2')] }))).status).toBe(401)
+    expect(await count('responses')).toBe(1)
+    expect((await app.update(key, body())).status).toBe(401)
+  })
+
+  it('cannot send times far in the future', async () => {
+    const later = Date.now() + 3 * 86_400_000
+    for (const parts of [{ responses: [response('m1', { at: later })] }, { sessions: [session('s1', { lastActivityAt: later })] }, { claims: [claim('c1', { claimedAt: later })] }]) {
+      expect((await app.update(key, body(parts))).status).toBe(400)
+    }
+    expect((await app.update(key, body({ responses: [response('m1', { at: Date.now() + 60_000 })] }))).status).toBe(200)
+  })
+
+  it('cannot make the Now page huge', async () => {
+    await app.update(key, body({ sessions: Array.from({ length: 300 }, (_, i) => session(`s${i}`, { needsInput: true })) }))
+    const page = await app.ask({ path: '/', cookie: await app.cookie() })
+    expect(page.text.match(/<li class="card">/g)!.length).toBe(100)
+    expect(page.text).toContain('200 older sessions not shown')
+  })
+})

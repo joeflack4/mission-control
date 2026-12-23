@@ -73,7 +73,7 @@ export interface TestApp {
   close: () => Promise<void>
 }
 
-export async function startApp(options: { maxRows?: number; secret?: string; passwordHash?: string } = {}): Promise<TestApp> {
+export async function startApp(options: { maxRows?: number; maxBytes?: number; secret?: string; passwordHash?: string } = {}): Promise<TestApp> {
   const database = await makeDatabase()
   const clock = { offset: 0, now: () => Date.now() + clock.offset }
   const logs: string[] = []
@@ -94,7 +94,7 @@ export async function startApp(options: { maxRows?: number; secret?: string; pas
         return query(text, values)
       })),
     }
-    const store = createStore(db, options.maxRows ?? 300_000, clock.now)
+    const store = createStore(db, options.maxRows ?? 300_000, clock.now, options.maxBytes)
     const server = createApp({
       config: { passwordHash: options.passwordHash ?? PASSWORD_HASH, sessionSecret: options.secret ?? SECRET },
       store,
@@ -102,7 +102,6 @@ export async function startApp(options: { maxRows?: number; secret?: string; pas
       log: line => logs.push(line),
     })
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-    await db.ready()
     app.host = `127.0.0.1:${(server.address() as AddressInfo).port}`
     app.url = `http://${app.host}`
     app.db = db

@@ -58,7 +58,7 @@ In the dashboard: Computers, "Send from this computer", address `http://127.0.0.
 | `SESSION_SECRET` | yes | At least 32 characters. Changing it signs out every browser |
 | `PORT`, `HOST` | no | 8080 and 0.0.0.0 |
 | `TZ` | no | Time zone for days and times, like `America/New_York`. UTC if unset |
-| `MAX_ROWS_PER_COMPUTER` | no | 300,000. All computers together may keep twice that |
+| `MAX_ROWS_PER_COMPUTER` | no | 300,000. All computers together may keep twice that. There are size limits too: 120 MB each, 180 MB together |
 
 ## Tests
 
@@ -76,7 +76,9 @@ that can be moved. It isn't part of the built app.
 - One password, made by the setup script and kept in the Mac's Keychain. The app gets only its hash.
 - The sign-in lasts 30 days, in a cookie that scripts can't read and other sites can't send.
 - To sign out everywhere: `node scripts/set-secrets.ts --project PROJECT --new-session-secret`, then deploy again.
-- Wrong passwords: 5 for each address and 30 in total every 15 minutes, also after a restart.
+- Wrong passwords: 5 for each address every 15 minutes, counted in memory. There's no limit for everyone together, because a
+  stranger could use that to shut you out. The password is 192 random bits, so guessing it is hopeless. **Use only a
+  password made by the script.**
 - Each computer has its own key, which can only send that computer's updates. Only its hash is stored.
 
 ## Put it online
@@ -126,4 +128,16 @@ Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer
   seconds and uses Neon's data transfer allowance.
 - A full computer is refused new items, and its dashboard says so. Nothing is deleted by itself, and the app has no button
   for it: what a computer sent, a stolen key's included, is removed in Neon.
-- The per-computer rate limit starts again when the app restarts. The limit on wrong passwords doesn't.
+- The rate limits start again when the app restarts.
+- Totals on the Computers page show once another page has loaded them.
+
+## Risks we accept
+
+- **Stolen sign-in cookie:** works for up to 30 days, even after "Sign out" on that browser. A new session secret and a
+  deploy end it.
+- **Stolen computer key:** can add false data for that computer and keep the database awake until it's cancelled. It can't
+  read anything or change another computer's data. Cancelling works even when the app can't load its content.
+- **A flood of requests** can make the app slow, and adds some cost for requests and traffic. One instance is the most that
+  runs. Set a [budget alert](https://console.cloud.google.com/billing/budgets): it warns but doesn't stop spending.
+- **A stranger can't wake the database** without a real computer key, except at most once each time the app starts.
+- **Whoever can merge to `main` can deploy,** changes merged from the original project included.

@@ -39,7 +39,9 @@ const text = (max: number) => z.string().min(1).max(max).refine(v => !CONTROL.te
 /** A short name: a model, skill or task. Never a path. */
 const name = text(MAX_NAME).refine(v => !hasPath(v) && !v.startsWith('/') && !v.startsWith('~') && !v.includes('\\'), 'looks like a path')
 const id = z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/)
-const time = z.number().int().min(0).max(8_640_000_000_000_000)
+/** Epoch ms. A little ahead is a clock that differs; further ahead is a mistake or a trick. */
+export const MAX_AHEAD_MS = 24 * 60 * 60 * 1000
+const time = z.number().int().min(0).refine(v => v <= Date.now() + MAX_AHEAD_MS, 'in the future')
 const count = z.number().int().min(0).max(10_000_000_000)
 
 const response = z.strictObject({

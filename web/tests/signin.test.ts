@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { hashPassword, isPasswordHash, verifyPassword } from '../src/password.ts'
 import { SESSION_SECONDS, makeSession, validSession } from '../src/session.ts'
-import { PASSWORD, PASSWORD_HASH, SECRET, startApp, type TestApp } from './helpers.ts'
+import { addressGroup } from '../src/limits.ts'
+import { PASSWORD, PASSWORD_HASH, SECRET, body, startApp, type TestApp } from './helpers.ts'
 
 let app: TestApp
 beforeEach(async () => { app = await startApp() })
@@ -53,9 +54,17 @@ describe('wrong passwords', () => {
     expect((await app.signIn(WRONG, from('192.0.2.1, 203.0.113.9'))).status).toBe(429)
   })
 
-  it('are limited in total', async () => {
-    for (let i = 0; i < 30; i++) expect((await app.signIn(WRONG, from(`203.0.113.${i}`))).status).toBe(401)
-    expect((await app.signIn(PASSWORD, from('198.51.100.200'))).status).toBe(429)
+  it('from strangers cannot shut the owner out', async () => {
+    for (let i = 0; i < 60; i++) await app.signIn(WRONG, from(`203.0.113.${i}`))
+    expect((await app.signIn(PASSWORD, from('198.51.100.200'))).status).toBe(303)
+  })
+
+  it('count one IPv6 network as one address', async () => {
+    for (let i = 0; i < 5; i++) await app.signIn(WRONG, from(`2001:db8:1:2::${i + 1}`))
+    expect((await app.signIn(PASSWORD, from('2001:db8:1:2:ffff::9'))).status).toBe(429)
+    expect((await app.signIn(PASSWORD, from('2001:db8:1:3::1'))).status).toBe(303)
+    expect(addressGroup('::ffff:203.0.113.7')).toBe('203.0.113.7')
+    expect(addressGroup('2001:DB8:0001::1')).toBe(addressGroup('2001:db8:1:0:5::'))
   })
 
   it('cannot get through by arriving together', async () => {
@@ -64,24 +73,23 @@ describe('wrong passwords', () => {
     expect(replies.every(r => r.status === 401 || r.status === 429)).toBe(true)
   })
 
-  it('stay counted after a restart, and are forgotten after 15 minutes', async () => {
+  it('are forgotten after 15 minutes', async () => {
     for (let i = 0; i < 5; i++) await app.signIn(WRONG, from('203.0.113.4'))
-    await app.restart()
     expect((await app.signIn(PASSWORD, from('203.0.113.4'))).status).toBe(429)
     app.clock.offset = 16 * 60_000
     expect((await app.signIn(PASSWORD, from('203.0.113.4'))).status).toBe(303)
   })
+})
 
-  it('stops asking the database once an address is blocked', async () => {
-    for (let i = 0; i < 6; i++) await app.signIn(WRONG, from('203.0.113.5'))
+describe('the database', () => {
+  it('is not touched by anyone who is not signed in, also right after a start', async () => {
+    await app.restart()
     app.queries.length = 0
-    expect((await app.signIn(WRONG, from('203.0.113.5'))).status).toBe(429)
+    await app.signIn(WRONG, from('203.0.113.5'))
+    await app.signIn('', from('203.0.113.6'))
+    for (const path of ['/', '/login', '/cost', '/robots.txt', '/api/health', '/static/app.css', '/nothing']) await app.ask({ path })
+    await app.update('not-a-key', body())
     expect(app.queries).toEqual([])
-  })
-
-  it('keeps no address as it is', async () => {
-    await app.signIn(WRONG, from('203.0.113.6'))
-    expect(JSON.stringify(await app.db.query('SELECT * FROM login_attempts'))).not.toContain('203.0.113.6')
   })
 })
 

@@ -10,6 +10,7 @@
 import { createHmac } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { Config } from './config.ts'
+import { LOGIN_PER_ADDRESS, LOGIN_WINDOW_MS, addressGroup, rateLimiter } from './limits.ts'
 import { SECURITY_HEADERS, clientAddress, readBody, redirect, sameOrigin, send, sendHtml, sendJson } from './http.ts'
 import { createPages } from './pages.ts'
 import { verifyPassword } from './password.ts'
@@ -30,16 +31,23 @@ export interface AppOptions {
 const MAX_FORM_BYTES = 4096
 /** Each password check takes memory and time, so only a few run at once. */
 const MAX_PASSWORD_CHECKS = 4
+/** A form is a few bytes, so one that takes longer is only holding a place. */
+const FORM_MS = 8_000
 const PAGE_PATHS: string[] = PAGES.map(([path]) => path)
 
 export function createApp({ config, store, now = Date.now, log = console.error }: AppOptions): Server {
   const receive = createReceiver(store, config.sessionSecret, now)
   const pages = createPages(store, now)
   let checking = 0
+  /**
+   * Tries for each address. In memory only: the password is 192 random bits, so guessing is
+   * hopeless anyway, and a stranger must not be able to wake the database or shut Joe out.
+   */
+  const mayTry = rateLimiter(LOGIN_PER_ADDRESS, LOGIN_WINDOW_MS, now)
 
   const signedIn = (req: IncomingMessage) => validSession(readCookie(req.headers.cookie), config, now())
   const addressName = (req: IncomingMessage) =>
-    createHmac('sha256', config.sessionSecret).update(clientAddress(req)).digest('base64url')
+    createHmac('sha256', config.sessionSecret).update(addressGroup(clientAddress(req))).digest('base64url')
   const ownAddress = (req: IncomingMessage) => {
     const host = String(req.headers.host ?? '')
     const local = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)
@@ -47,8 +55,13 @@ export function createApp({ config, store, now = Date.now, log = console.error }
   }
 
   const form = async (req: IncomingMessage) => {
-    const body = await readBody(req, MAX_FORM_BYTES)
-    return body === null ? null : new URLSearchParams(body)
+    const timer = setTimeout(() => req.destroy(), FORM_MS)
+    try {
+      const body = await readBody(req, MAX_FORM_BYTES)
+      return body === null ? null : new URLSearchParams(body)
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   async function signIn(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -58,10 +71,9 @@ export function createApp({ config, store, now = Date.now, log = console.error }
     if (checking >= MAX_PASSWORD_CHECKS) return sendHtml(res, 429, loginPage('Busy. Try again in a moment.'))
     checking++
     try {
-      const who = addressName(req)
-      if (!await store.reserveLogin(who)) return sendHtml(res, 429, loginPage('Too many tries. Wait 15 minutes.'))
+      // Counted before the password is looked at, so tries sent together can't all get through.
+      if (!mayTry(addressName(req))) return sendHtml(res, 429, loginPage('Too many tries. Wait 15 minutes.'))
       if (!await verifyPassword(password, config.passwordHash)) return sendHtml(res, 401, loginPage('That password isn\'t right.'))
-      await store.loginWorked(who)
       redirect(res, '/', { 'set-cookie': sessionCookie(makeSession(config, now())) })
     } finally {
       checking--

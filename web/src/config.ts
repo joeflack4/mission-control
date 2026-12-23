@@ -9,6 +9,9 @@ import { isPasswordHash } from './password.ts'
 export const DEFAULT_MAX_ROWS = 300_000
 /** All computers together may keep this many times that: what fits in 512 MB of memory. */
 export const TOTAL_ROWS_FACTOR = 2
+/** The same limits by size, for rows with long texts. Together they stay under Neon's free 0.5 GB. */
+export const MAX_BYTES = 120_000_000
+export const MAX_BYTES_TOTAL = 180_000_000
 
 export interface Config {
   databaseUrl: string

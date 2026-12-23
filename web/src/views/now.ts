@@ -6,6 +6,8 @@ import type { ComputerState } from './layout.ts'
 /** A question or an unread reply older than this is history, not something to do now. */
 export const NEEDS_YOU_MS = 3 * 24 * 60 * 60 * 1000
 const MAX_RECENT = 30
+/** Far more than one person has, so a flood of made-up sessions can't make the page huge. */
+const MAX_SHOWN = 100
 
 const STATUS_WORDS: Record<Session['status'], string> = {
   running: 'Running', idle: 'Idle', asleep: 'Asleep', finished: 'Finished',
@@ -48,7 +50,7 @@ export function nowPage(sessions: Session[], computers: ComputerState[], now: nu
   const groups: Record<Group, Session[]> = { needs: [], running: [], recent: [] }
   for (const session of newest) groups[groupOf(session, byId.get(session.computerId)?.live === true, now)].push(session)
 
-  const section = (id: string, title: string, list: Session[], empty: string, limit = Infinity) => html`
+  const section = (id: string, title: string, list: Session[], empty: string, limit = MAX_SHOWN) => html`
     <section aria-labelledby="${id}">
       <h2 id="${id}">${title} <span class="count">${list.length}</span></h2>
       ${list.length === 0
