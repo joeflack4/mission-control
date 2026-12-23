@@ -174,6 +174,25 @@ describe('sender to receiver', () => {
     expect(db.prepare('SELECT COUNT(*) AS n FROM sync_sent').get()).toEqual({ n: 0 })
   })
 
+  it.each([
+    ['a receiver on an older version', 400, '{"error":"The update was refused","field":"version"}', 'other_version'],
+    ['a receiver on a newer version', 200, '{"ok":true,"version":3}', 'other_version'],
+    ['a receiver with no room left', 507, '{"error":"full","code":"storage_full"}', 'storage_full'],
+  ])('names the problem with %s', async (_what, status, text, code) => {
+    demoHome()
+    answer = (_n, res) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(text); return true }
+    expect(await send.runSync()).toMatchObject({ lastError: { code, status }, lastSent: 0 })
+  })
+
+  it('sends which sessions need an answer', async () => {
+    demoHome()
+    await send.runSync()
+    const sessionsSent = sentItems().filter(item => 'status' in item)
+    expect(sessionsSent.find(s => s.title === 'Offline map tiles')).toMatchObject({ needsInput: true })
+    expect(sessionsSent.every(s => typeof s.needsInput === 'boolean' && typeof s.unread === 'boolean')).toBe(true)
+    expect(sessionsSent.some(s => s.unread)).toBe(true)
+  })
+
   it('waits when asked to slow down, then carries on', async () => {
     demoHome()
     const waits: number[] = []

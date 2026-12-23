@@ -104,10 +104,13 @@ async function post(address: string, secrets: SyncSecrets, body: Update, options
     if (status === 200) {
       // A sign-in page or another program can also answer 200.
       const answer = await response.json().catch(() => null) as { ok?: unknown; version?: unknown } | null
-      if (answer?.ok !== true || answer.version !== SYNC_VERSION) throw new SyncError('not_a_copy', status)
+      if (answer?.ok !== true) throw new SyncError('not_a_copy', status)
+      if (answer.version !== SYNC_VERSION) throw new SyncError('other_version', status)
       return
     }
-    await response.body?.cancel().catch(() => {})
+    // Only a refused update says which field was wrong.
+    const refusal = status === 400 ? await response.json().catch(() => null) as { field?: unknown } | null : null
+    if (!response.bodyUsed) await response.body?.cancel().catch(() => {})
     if (status === 429 && attempt < RATE_LIMIT_TRIES) {
       await wait(RATE_LIMIT_WAIT_MS)
       continue
@@ -115,6 +118,8 @@ async function post(address: string, secrets: SyncSecrets, body: Update, options
     if (status === 0 || (status >= 300 && status < 400)) throw new SyncError('redirect', status || null)
     if (status === 401 || status === 403) throw new SyncError('refused_key', status)
     if (status === 404) throw new SyncError('not_receiving', status)
+    if (refusal?.field === 'version') throw new SyncError('other_version', status)
+    if (status === 507) throw new SyncError('storage_full', status)
     if (status === 400 || status === 413) throw new SyncError('refused_data', status)
     if (status === 429) throw new SyncError('busy_receiver', status)
     throw new SyncError('server', status)

@@ -18,6 +18,8 @@ interface SyncSettings extends LastSync {
 }
 
 const INTERVALS: Interval[] = [0, 5, 15, 60]
+/** Offered when sync is first set up. */
+const DEFAULT_INTERVAL: Interval = 15
 const INPUT = 'w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground'
 
 export function ComputersSyncSection({ isAdmin }: { isAdmin: boolean }) {
@@ -26,7 +28,7 @@ export function ComputersSyncSection({ isAdmin }: { isAdmin: boolean }) {
   const [settings, setSettings] = useState<SyncSettings | null>(null)
   const [address, setAddress] = useState('')
   const [key, setKey] = useState('')
-  const [interval, setIntervalChoice] = useState<Interval>(0)
+  const [interval, setIntervalChoice] = useState<Interval>(DEFAULT_INTERVAL)
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -37,7 +39,8 @@ export function ComputersSyncSection({ isAdmin }: { isAdmin: boolean }) {
   const apply = useCallback((next: SyncSettings) => {
     setSettings(next)
     setAddress(next.address)
-    setIntervalChoice(next.intervalMinutes)
+    // Before setup, offer every 15 minutes. It takes an address and a key for anything to be sent.
+    setIntervalChoice(next.address ? next.intervalMinutes : DEFAULT_INTERVAL)
   }, [])
 
   const load = useCallback(async () => {

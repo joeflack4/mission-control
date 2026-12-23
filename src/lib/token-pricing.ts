@@ -1,4 +1,4 @@
-import { getProviderFromModel } from '@/lib/provider-subscriptions'
+import { getProviderFromModel } from '@/lib/provider-from-model'
 
 export interface ModelPricing {
   inputPerMTok: number

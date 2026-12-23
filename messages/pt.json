@@ -2489,6 +2489,8 @@
     "lastSuccess": "Último sucesso {when}",
     "noSuccess": "Nenhuma sincronização funcionou ainda.",
     "errors": {
+      "other_version": "A outra cópia usa uma versão diferente do formato de atualização. Atualize o mais antigo dos dois aplicativos.",
+      "storage_full": "A outra cópia não tem mais espaço para este computador. Itens novos não são salvos até que alguns sejam removidos lá.",
       "not_set_up": "Não configurado: salve um endereço e uma chave.",
       "local": "Não foi possível ler os dados deste computador. Veja o log do servidor.",
       "unreachable": "Não foi possível alcançar a outra cópia. Verifique o endereço e se está em execução.",

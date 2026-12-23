@@ -2489,6 +2489,8 @@
     "lastSuccess": "Letzter Erfolg {when}",
     "noSuccess": "Noch keine erfolgreiche Synchronisierung.",
     "errors": {
+      "other_version": "Die andere Kopie verwendet eine andere Version des Aktualisierungsformats. Aktualisiere die ältere der beiden Apps.",
+      "storage_full": "Die andere Kopie hat keinen Platz mehr für diesen Computer. Neue Einträge werden erst gespeichert, wenn dort welche entfernt werden.",
       "not_set_up": "Nicht eingerichtet: Adresse und Schlüssel speichern.",
       "local": "Lokale Daten nicht lesbar. Siehe Serverprotokoll.",
       "unreachable": "Andere Kopie nicht erreichbar. Adresse prüfen und ob sie läuft.",
