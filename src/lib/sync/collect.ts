@@ -58,8 +58,8 @@ function projectOf(path: string | null): string | null {
   return oneLine(trimmed.split(/[/\\]/).pop() ?? '', MAX_NAME) || null
 }
 
-/** A time in epoch ms. */
-const timeOf = (ms: number) => Math.max(Math.floor(ms) || 0, 0)
+/** A time in epoch ms, never in the future: a wrong clock must not get everything refused. */
+const timeOf = (ms: number) => Math.min(Math.max(Math.floor(ms) || 0, 0), Date.now())
 const whole = (value: number) => Math.min(Math.max(Math.floor(value) || 0, 0), 10_000_000_000)
 const descendants = (node: HierarchyNode): number => node.children.reduce((sum, child) => sum + 1 + descendants(child), 0)
 

@@ -23,9 +23,10 @@ describe('logs and errors', () => {
     await app.update(key, '{"ZZSENT":')
     const refused = await app.update(key, body({ sessions: [session('s1', { ZZFIELD: 'ZZSENT' })] }))
     // The database goes away.
-    await app.db.query('DROP TABLE sessions, responses, claims, login_attempts, computers CASCADE')
+    await app.db.query('DROP TABLE sessions, responses, claims, computers CASCADE')
     const failed = [await app.update(key, body({ sessions: [session('s1', { title: 'ZZSENT' })] })), await app.signIn(), await app.ask({ path: '/', cookie })]
-    expect(failed.map(r => r.status)).toEqual([500, 500, 500])
+    // Signing in doesn't need the database.
+    expect(failed.map(r => r.status)).toEqual([500, 303, 500])
     expect(app.logs.length).toBeGreaterThan(0)
     const everything = [...app.logs, refused.text, ...failed.map(r => r.text)].join('\n')
     const password = new URL(app.databaseUrl).password
@@ -117,9 +118,11 @@ describe('the built app', () => {
     // No database listens on port 1.
     const app = run({ ...good, DATABASE_URL: 'postgres://u:ZZDBPASS@127.0.0.1:1/x', PORT: String(port), HOST: '127.0.0.1' })
     await expect.poll(async () => (await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => null))?.status, { timeout: 10_000 }).toBe(200)
+    const asked = await fetch(`http://127.0.0.1:${port}/api/sync/updates`, { method: 'POST', headers: { authorization: `Bearer mcs_${'a'.repeat(43)}` } })
+    expect(asked.status).toBe(500)
     app.child.kill('SIGTERM')
     expect(await app.exited).toBe(0)
-    expect(app.output()).toContain('database not ready')
+    expect(app.output()).toContain('request failed: POST')
     expect(app.output()).not.toMatch(/ZZ/)
     const { rmSync } = await import('node:fs')
     rmSync(out)

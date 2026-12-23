@@ -43,7 +43,7 @@ export function createPages(store: Store, now: () => number) {
     return made
   }
 
-  async function computerStates(): Promise<Array<ComputerState & { items: number }>> {
+  async function computerStates(): Promise<Array<ComputerState & { items: number; bytes: number }>> {
     const time = now()
     return (await store.computers()).map(computer => {
       const lastSync = store.lastSync(computer)
@@ -55,17 +55,20 @@ export function createPages(store: Store, now: () => number) {
         lastSync,
         live: !cancelled && lastSync !== null && time - lastSync <= LIVE_MS,
         items: computer.items,
+        bytes: computer.bytes,
       }
     })
   }
 
   async function computersView(address: string, extra: Partial<ComputersView> = {}): Promise<string> {
     const computers = await computerStates()
-    const content = await store.content()
+    // Only what is in memory already: keys must stay cancellable even if the content can't be loaded.
+    const content = store.loadedContent()
     const view: ComputersView = {
       computers,
-      ...computerTotals(content, computers.map(c => c.id)),
+      totals: content && computerTotals(content, computers.map(c => c.id)),
       maxRows: store.maxRows,
+      maxBytes: store.maxBytes,
       address,
       ...extra,
     }

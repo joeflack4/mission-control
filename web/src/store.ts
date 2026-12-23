@@ -6,18 +6,14 @@
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { SyncClaim, SyncResponse, SyncSession, Update } from '@/lib/sync/schema'
-import { TOTAL_ROWS_FACTOR } from './config.ts'
+import { MAX_BYTES, MAX_BYTES_TOTAL, TOTAL_ROWS_FACTOR } from './config.ts'
 import type { Db } from './db.ts'
 
 export const KEY_PATTERN = /^mcs_[A-Za-z0-9_-]{43}$/
 export const MAX_COMPUTERS = 20
 /** An update with nothing new is written down at most this often. */
 export const HEARTBEAT_WRITE_MS = 60 * 60 * 1000
-export const LOGIN_WINDOW_MS = 15 * 60 * 1000
-export const LOGIN_PER_ADDRESS = 5
-export const LOGIN_TOTAL = 30
 const PAGE = 20_000
-const LOCK_LOGIN = 7_271_431
 const LOCK_COMPUTER = 7_271_432
 
 export interface Computer {
@@ -29,6 +25,8 @@ export interface Computer {
   /** As last written to the database. `lastSync` also knows what is only in memory. */
   savedSyncAt: number | null
   items: number
+  /** Size of everything it has written, as JSON. Changed rows count again, so it's never too low. */
+  bytes: number
 }
 
 export type Response = SyncResponse & { computerId: number }
@@ -97,20 +95,24 @@ const newKey = () => `mcs_${randomBytes(32).toString('base64url')}`
 const toJson = (value: unknown) => JSON.stringify(value, (_name, v) => (typeof v === 'string' ? v.toWellFormed() : v))
 
 export class StorageFull extends Error {
-  constructor(readonly limit: number, readonly who: 'computer' | 'app') {
+  /** `limit` in words, like "300000 rows". */
+  constructor(readonly limit: string, readonly who: 'computer' | 'app') {
     super('storage full')
   }
 }
+const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
+
+/** The key was cancelled in the database while this copy still had it in memory. */
+class KeyCancelled extends Error {}
 
 export type Stored = 'stored' | 'refused'
 
-export function createStore(db: Db, maxRows: number, now: () => number) {
+export function createStore(db: Db, maxRows: number, now: () => number, maxBytes = MAX_BYTES, maxBytesTotal = MAX_BYTES_TOTAL) {
   let computerCache: Computer[] | null = null
   let content: Content | null = null
   /** Goes up whenever pages would show something else. */
   let version = 0
   const seen = new Map<number, number>()
-  const blockedUntil = new Map<string, number>()
 
   // Loading and writing take turns, so that memory never misses a change.
   let queue: Promise<unknown> = Promise.resolve()
@@ -125,7 +127,7 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
   async function loadComputers(): Promise<Computer[]> {
     return computerCache ??= await db.query<Computer & Record<string, unknown>>(`
       SELECT id, name, key_hash AS "keyHash", created_at AS "createdAt", revoked_at AS "revokedAt",
-        last_sync_at AS "savedSyncAt", items
+        last_sync_at AS "savedSyncAt", items, bytes
       FROM computers ORDER BY name
     `)
   }
@@ -212,6 +214,7 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
         await query('SELECT pg_advisory_xact_lock($1, $2)', [LOCK_COMPUTER, current.id])
         const written: Array<{ kind: keyof Content; item: Record<string, unknown> & { id: string } }> = []
         let added = 0
+        let size = 0
         for (const [kind, list] of items) {
           const rows = list.map(item => ({
             id: item.id,
@@ -220,20 +223,33 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
           const done = await query<{ id: string; inserted: boolean }>(upsert(kind), [current.id, JSON.stringify(rows)])
           const byId = new Map(list.map(item => [item.id, item]))
           for (const { id, inserted } of done) {
-            written.push({ kind, item: byId.get(id)! })
+            const item = byId.get(id)!
+            written.push({ kind, item })
+            size += Buffer.byteLength(JSON.stringify(item))
             if (inserted) added++
           }
         }
         if (written.length === 0) return null
-        const [row] = await query<{ items: number }>(
-          'UPDATE computers SET items = items + $2, last_sync_at = $3 WHERE id = $1 RETURNING items', [current.id, added, time])
-        if (added > 0) {
-          if (row.items > maxRows) throw new StorageFull(maxRows, 'computer')
-          const [{ all }] = await query<{ all: number }>('SELECT SUM(items)::bigint AS all FROM computers')
-          if (all > maxRows * TOTAL_ROWS_FACTOR) throw new StorageFull(maxRows * TOTAL_ROWS_FACTOR, 'app')
-        }
-        return { written, total: row.items }
+        // The key is checked once more here, in the database: it may have been cancelled there.
+        const [row] = await query<{ items: number; bytes: number }>(`
+          UPDATE computers SET items = items + $2, bytes = bytes + $3, last_sync_at = $4
+          WHERE id = $1 AND key_hash = $5 AND revoked_at IS NULL RETURNING items, bytes
+        `, [current.id, added, size, time, current.keyHash])
+        if (!row) throw new KeyCancelled()
+        if (row.items > maxRows && added > 0) throw new StorageFull(`${maxRows} rows`, 'computer')
+        if (row.bytes > maxBytes) throw new StorageFull(megabytes(maxBytes), 'computer')
+        const [all] = await query<{ items: number; bytes: number }>(
+          'SELECT SUM(items)::bigint AS items, SUM(bytes)::bigint AS bytes FROM computers')
+        if (all.items > maxRows * TOTAL_ROWS_FACTOR && added > 0) throw new StorageFull(`${maxRows * TOTAL_ROWS_FACTOR} rows`, 'app')
+        if (all.bytes > maxBytesTotal) throw new StorageFull(megabytes(maxBytesTotal), 'app')
+        return { written, items: row.items, bytes: row.bytes }
+      }).catch((error: unknown) => {
+        if (!(error instanceof KeyCancelled)) throw error
+        computerCache = null
+        changed()
+        return 'refused' as const
       })
+      if (result === 'refused') return 'refused'
 
       if (!result) {
         await heartbeat(current)
@@ -241,7 +257,8 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
       }
       seen.set(current.id, time)
       current.savedSyncAt = time
-      current.items = result.total
+      current.items = result.items
+      current.bytes = result.bytes
       if (content) {
         for (const { kind, item } of result.written) {
           (content[kind] as Map<string, unknown>).set(item.id, { ...item, computerId: current.id })
@@ -296,38 +313,11 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
     return rows.length > 0
   })
 
-  /**
-   * Count a sign-in try before the password is looked at, so that tries sent together
-   * can't all get through. Kept in the database, so that a restart doesn't reset it.
-   * False when this address, or everyone together, has tried too often.
-   */
-  async function reserveLogin(who: string): Promise<boolean> {
-    const time = now()
-    // A block already found is remembered, so that further tries don't wake the database.
-    if ((blockedUntil.get(who) ?? 0) > time || (blockedUntil.get('*') ?? 0) > time) return false
-    return db.transaction(async query => {
-      await query('SELECT pg_advisory_xact_lock($1)', [LOCK_LOGIN])
-      await query('DELETE FROM login_attempts WHERE at <= $1', [time - LOGIN_WINDOW_MS])
-      const [{ total, mine }] = await query<{ total: number; mine: number }>(
-        'SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE who = $1) AS mine FROM login_attempts', [who])
-      if (total >= LOGIN_TOTAL || mine >= LOGIN_PER_ADDRESS) {
-        if (blockedUntil.size >= 10_000) blockedUntil.clear()
-        blockedUntil.set(total >= LOGIN_TOTAL ? '*' : who, time + 30_000)
-        return false
-      }
-      await query('INSERT INTO login_attempts (who, at) VALUES ($1, $2)', [who, time])
-      return true
-    })
-  }
-
-  /** The right password: this address's tries no longer count. */
-  const loginWorked = async (who: string): Promise<void> => {
-    await db.query('DELETE FROM login_attempts WHERE who = $1', [who])
-  }
-
   return {
     computers,
     content: contentNow,
+    /** What is in memory already, or null. Asking never loads anything. */
+    loadedContent: () => content,
     computerForKey,
     lastSync,
     storeUpdate,
@@ -335,10 +325,9 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
     addComputer,
     replaceKey,
     cancelKey,
-    reserveLogin,
-    loginWorked,
     version: () => version,
     maxRows,
+    maxBytes,
   }
 }
 

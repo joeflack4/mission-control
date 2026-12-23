@@ -21,7 +21,7 @@ const store = createStore(db, config.maxRowsPerComputer, Date.now)
 const server = createApp({ config, store })
 
 server.listen(config.port, config.host, () => console.log(`Listening on port ${config.port}`))
-db.ready().catch(error => console.error(`database not ready, will try again: ${describe(error)}`))
+// The database isn't touched here: it is asked first when someone signed in, or a computer, needs it.
 
 let stopping = false
 async function stop(): Promise<void> {

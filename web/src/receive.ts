@@ -7,14 +7,14 @@ import { createHmac } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MAX_BODY_BYTES, SYNC_VERSION, VERSION_ERROR, isOtherVersion, updateSchema } from '@/lib/sync/schema'
 import { clientAddress, readBody, sendJson } from './http.ts'
-import { rateLimiter } from './limits.ts'
+import { addressGroup, rateLimiter } from './limits.ts'
 import { StorageFull, type Store } from './store.ts'
 
 export function createReceiver(store: Store, secret: string, now: () => number) {
   const computerAllowed = rateLimiter(120, 60_000, now)
   /** Only refused requests count, so that a wrong key can't slow the right ones down. */
   const refusedAllowed = rateLimiter(20, 60_000, now)
-  const addressName = (req: IncomingMessage) => createHmac('sha256', secret).update(clientAddress(req)).digest('base64url')
+  const addressName = (req: IncomingMessage) => createHmac('sha256', secret).update(addressGroup(clientAddress(req))).digest('base64url')
 
   return async function receive(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // A body far over the limit isn't worth draining.
@@ -50,7 +50,7 @@ export function createReceiver(store: Store, secret: string, now: () => number) 
     } catch (error) {
       if (!(error instanceof StorageFull)) throw error
       return sendJson(res, 507, {
-        error: `${error.who === 'app' ? 'The web app' : 'This computer'} has reached its storage limit of ${error.limit} rows. Nothing from this update was stored.`,
+        error: `${error.who === 'app' ? 'The web app' : 'This computer'} has reached its storage limit of ${error.limit}. Nothing from this update was stored.`,
         code: 'storage_full',
       })
     }

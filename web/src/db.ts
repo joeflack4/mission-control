@@ -20,7 +20,8 @@ const MIGRATIONS = [
     created_at bigint NOT NULL,
     revoked_at bigint,
     last_sync_at bigint,
-    items integer NOT NULL DEFAULT 0
+    items integer NOT NULL DEFAULT 0,
+    bytes bigint NOT NULL DEFAULT 0
   );
   CREATE TABLE responses (
     id text PRIMARY KEY,
@@ -56,11 +57,6 @@ const MIGRATIONS = [
     reason text,
     evidence_url text,
     dismissed boolean NOT NULL
-  );
-  CREATE TABLE login_attempts (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    who text NOT NULL,
-    at bigint NOT NULL
   );
   `,
 ]
