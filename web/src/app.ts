@@ -68,19 +68,6 @@ export function createApp({ config, store, now = Date.now, log = console.error }
     }
   }
 
-  /** Everything that answers without a sign-in. A GET route answers HEAD too. */
-  const openRoutes = new Map<string, (req: IncomingMessage, res: ServerResponse) => unknown>([
-    ['GET /api/health', (_req, res) => sendJson(res, 200, { ok: true })],
-    ['GET /robots.txt', (_req, res) => send(res, 200, 'text/plain; charset=utf-8', 'User-agent: *\nDisallow: /\n')],
-    ['GET /static/app.css', (_req, res) => send(res, 200, 'text/css; charset=utf-8', STYLE)],
-    // Takes a computer key and nothing else.
-    ['POST /api/sync/updates', receive],
-    ['GET /login', (req, res) => (signedIn(req) ? redirect(res, '/') : sendHtml(res, 200, loginPage()))],
-    ['POST /login', (req, res) => (sameOrigin(req)
-      ? signIn(req, res)
-      : sendHtml(res, 403, errorPage('Refused', 'That request came from somewhere else.')))],
-  ])
-
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const target = req.url ?? '/'
     const split = target.indexOf('?')
@@ -88,10 +75,22 @@ export function createApp({ config, store, now = Date.now, log = console.error }
     const query = new URLSearchParams(split < 0 ? '' : target.slice(split + 1))
     const read = req.method === 'GET' || req.method === 'HEAD'
 
-    const open = openRoutes.get(`${read ? 'GET' : req.method} ${path}`)
-    if (open) {
-      await open(req, res)
-      return
+    // Everything that answers without a sign-in. A GET route answers HEAD too.
+    switch (`${read ? 'GET' : req.method} ${path}`) {
+      case 'GET /api/health':
+        return sendJson(res, 200, { ok: true })
+      case 'GET /robots.txt':
+        return send(res, 200, 'text/plain; charset=utf-8', 'User-agent: *\nDisallow: /\n')
+      case 'GET /static/app.css':
+        return send(res, 200, 'text/css; charset=utf-8', STYLE)
+      case 'POST /api/sync/updates':
+        // Takes a computer key and nothing else.
+        return receive(req, res)
+      case 'GET /login':
+        return signedIn(req) ? redirect(res, '/') : sendHtml(res, 200, loginPage())
+      case 'POST /login':
+        if (!sameOrigin(req)) return sendHtml(res, 403, errorPage('Refused', 'That request came from somewhere else.'))
+        return signIn(req, res)
     }
 
     if (!signedIn(req)) {
