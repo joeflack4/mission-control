@@ -20,7 +20,7 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 | Task dispatch | Starts the `claude` command for assigned tasks. It can limit tools and spending for the runs it starts itself |
 | Schedules | Lists the app's own 12 background jobs |
 | Security scan | Real checks of the computer and the app's settings |
-| Off switch | A Claude Code hook that refuses tool calls for one session, one project, one tool or command, or everything, also when this app is closed. Installed from the Off switch page, only when asked. It refuses the next call but can't interrupt one that is running. Command rules miss scripts and `sh -c`. A project's settings can turn hooks off. **Checked with real sessions on a throwaway setup, not yet installed for everyday use** |
+| Off switch | A Claude Code hook that refuses tool calls for one session, one project, one tool or command, or everything, also when this app is closed. Installed from the Off switch page, only when asked. It refuses the next call but can't interrupt one that is running. Command rules miss scripts and `sh -c`. A project's settings can turn hooks off. Installed on Joe's Mac, where it refused a test command in a running session |
 | Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control/pull/15) |
 | Sign-in, roles, audit trail, settings | Work. The audit trail covers actions in the app, not what agents do |
 
