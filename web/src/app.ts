@@ -89,7 +89,10 @@ export function createApp({ config, store, now = Date.now, log = console.error }
     const read = req.method === 'GET' || req.method === 'HEAD'
 
     const open = openRoutes.get(`${read ? 'GET' : req.method} ${path}`)
-    if (open) return open(req, res)
+    if (open) {
+      await open(req, res)
+      return
+    }
 
     if (!signedIn(req)) {
       return path.startsWith('/api/') ? sendJson(res, 401, { error: 'Sign in first' }) : redirect(res, '/login')
