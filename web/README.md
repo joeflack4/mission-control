@@ -1,7 +1,7 @@
 # Mission Control, the web version
 
 A small app that receives what a Mission Control dashboard sends and shows it, also on a phone and while that computer is
-asleep. It's for one person. Design: [docs/deployment-design.md](../docs/deployment-design.md). **It isn't online yet.**
+asleep. It's for one person. Design: [docs/deployment-design.md](../docs/deployment-design.md). It's online, for its owner only.
 
 It can receive updates and show them, and nothing else: it runs no commands, reads no files and calls no other address. The
 only thing it connects to is its database.
@@ -83,7 +83,7 @@ that can be moved. It isn't part of the built app.
 
 ## Put it online
 
-Not done yet. Real data should wait for the security review ([#23](https://github.com/joeflack4/mission-control/issues/23)).
+Done on 2026-12-22. These are the steps, for doing it again.
 It uses the same services as Joe's other apps: Cloud Run (one instance, 512 MB, asleep when idle), a free Neon database and
 Secret Manager. The service is called `mission-control-web`.
 
@@ -116,8 +116,7 @@ Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer
 
 ## What isn't tested
 
-- Nothing has been deployed: not Cloud Run, Neon, Secret Manager, the deploy script or the deploy job.
-- `set-secrets.ts` was tested with stand-ins for `gcloud` and the Keychain only.
+- `set-secrets.ts --new-password` and `--new-session-secret`. The first setup worked for real.
 - One sending computer at a time on a real dashboard, on a Mac. A second one only with made-up updates and the sender's tests.
 - A real phone. The pages were checked in Chrome at 390 and 1440 pixels wide.
 

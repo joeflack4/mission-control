@@ -64,7 +64,8 @@ One small Claude Code hook runs before every tool call, sub-agents included, and
 A small web app shows what the Mac's dashboard last sent, also on a phone. It runs on Cloud Run with a Neon database, behind a sign-in for Joe only. It can only receive and show, so nothing can be started or changed on the Mac from there. The design is in [deployment-design.md](deployment-design.md).
 
 - **Done.** The local dashboard can send updates.
-- **Not done.** The web app, a security review, and putting it online.
+- **Done.** The web app, a security review, and putting it online. One computer sends to it every 15 minutes.
+- **Not done.** A backup, and room for years of history ([#63](https://github.com/joeflack4/mission-control/issues/63)).
 
 ### 5. Several computers
 
