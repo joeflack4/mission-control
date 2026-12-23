@@ -26,12 +26,13 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | 12 | **Claude Code gets cost reports, not spending limits.** Limits are for platforms billed by use | It runs on a subscription, so its costs are estimates | Planned: [#53](https://github.com/joeflack4/mission-control/issues/53), [#54](https://github.com/joeflack4/mission-control/issues/54), [#55](https://github.com/joeflack4/mission-control/issues/55) |
 | 13 | **Count cost for each confirmed result** | Cost alone doesn't say what it bought | [#39](https://github.com/joeflack4/mission-control/issues/39) |
 | 14 | **Keep new code in separate files,** and take the original's security fixes first | Merges stay small and quick | In use; a regular check: [#38](https://github.com/joeflack4/mission-control/issues/38) |
+| 15 | **Automatic dispatch and the AI reviewer stay on** in the local copy | It runs only on its owner's computer. The web app can't start agents at all | Decided 2026-12-22: [#21](https://github.com/joeflack4/mission-control/issues/21) |
+| 16 | **Other apps with their own agents will send a short summary of each run,** without messages. They run elsewhere, not in this app | Enough for cost, failures and what waits for a person, with little private data | Planned, after the web app: [#62](https://github.com/joeflack4/mission-control/issues/62) |
 
 ## What is needed next
 
 | Area | Issues |
 |---|---|
-| **Safe defaults** | Turn off automatic dispatch and the AI reviewer [#21](https://github.com/joeflack4/mission-control/issues/21) |
 | **Control** | Approvals by risk [#19](https://github.com/joeflack4/mission-control/issues/19), Jev [#40](https://github.com/joeflack4/mission-control/issues/40) |
 | **Evaluation** | Tests from failures [#20](https://github.com/joeflack4/mission-control/issues/20), honest scores [#22](https://github.com/joeflack4/mission-control/issues/22) |
 | **Web and several computers** | Web app [#43](https://github.com/joeflack4/mission-control/issues/43), cloud sessions [#8](https://github.com/joeflack4/mission-control/issues/8). On hold: other computers in each dashboard [#51](https://github.com/joeflack4/mission-control/issues/51), requests [#52](https://github.com/joeflack4/mission-control/issues/52) |
@@ -41,7 +42,7 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 ## Still to decide
 
 - Whether computers may ever accept requests from the web app, and which: [#11](https://github.com/joeflack4/mission-control/issues/11)
-- Which automatic checks to turn on: [#27](https://github.com/joeflack4/mission-control/issues/27)
+- Whether other apps may ever send full run details: [#62](https://github.com/joeflack4/mission-control/issues/62)
 - A name for the fork: [#26](https://github.com/joeflack4/mission-control/issues/26)
 
 ## Left out on purpose
