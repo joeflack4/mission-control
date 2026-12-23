@@ -65,7 +65,7 @@ A small web app shows what the Mac's dashboard last sent, also on a phone. It ru
 
 - **Done.** The local dashboard can send updates.
 - **Done.** The web app, a security review, and putting it online. One computer sends to it every 15 minutes.
-- **Not done.** A backup, and room for years of history ([#63](https://github.com/joeflack4/mission-control/issues/63)).
+- **Not done.** A backup, and room for years of history ([#63](https://github.com/joeflack4/mission-control-center/issues/63)).
 
 ### 5. Several computers
 
@@ -83,9 +83,9 @@ On hold. Other computers can send to the same web app, each local dashboard can 
 
 For agents outside Claude Code, such as open models from other services.
 
-- **Platforms:** group agents and costs by where they run and how they're billed ([#53](https://github.com/joeflack4/mission-control/issues/53)).
-- **Real costs:** read usage from those services, and keep billed amounts apart from estimates ([#54](https://github.com/joeflack4/mission-control/issues/54)).
-- **Limits:** a monthly limit for each platform. Claude Code runs on a subscription, so it gets cost reports and no limit ([#55](https://github.com/joeflack4/mission-control/issues/55)).
+- **Platforms:** group agents and costs by where they run and how they're billed ([#53](https://github.com/joeflack4/mission-control-center/issues/53)).
+- **Real costs:** read usage from those services, and keep billed amounts apart from estimates ([#54](https://github.com/joeflack4/mission-control-center/issues/54)).
+- **Limits:** a monthly limit for each platform. Claude Code runs on a subscription, so it gets cost reports and no limit ([#55](https://github.com/joeflack4/mission-control-center/issues/55)).
 
 ## Why this order
 
