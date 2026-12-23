@@ -32,6 +32,7 @@ const nextConfig = {
       './docs/**/*',
       './examples/**/*',
       './tests/**/*',
+      './web/**/*',
       './wiki/**/*',
       './src/**/*.test.*',
       './src/**/__tests__/**/*',

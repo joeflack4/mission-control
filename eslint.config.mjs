@@ -10,6 +10,8 @@ const config = [
       'playwright-report/**',
       '.tmp/**',
       '.playwright-mcp/**',
+      // The web app has its own lint.
+      'web/**',
     ],
   },
   // The React 19/ESLint ecosystem is still settling. These rules are valuable,
