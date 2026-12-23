@@ -7,6 +7,8 @@ import { isPasswordHash } from './password.ts'
 
 /** Rows (responses, sessions and claims together) one computer may keep here. */
 export const DEFAULT_MAX_ROWS = 300_000
+/** All computers together may keep this many times that: what fits in 512 MB of memory. */
+export const TOTAL_ROWS_FACTOR = 2
 
 export interface Config {
   databaseUrl: string

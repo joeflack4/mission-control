@@ -193,7 +193,7 @@ describe('memory', () => {
 })
 
 describe('computers', () => {
-  const keyIn = (html: string) => /id="key" class="mono" readonly value="(mcs_[\w-]{43})"/.exec(html)?.[1]
+  const keyIn = (html: string) => /<textarea id="key"[^>]*>(mcs_[\w-]{43})<\/textarea>/.exec(html)?.[1]
 
   it('adds one and shows its key once', async () => {
     const added = await form({ action: 'add', name: 'Demo desktop' })
@@ -232,6 +232,7 @@ describe('computers', () => {
 describe('charts', () => {
   it('rounds the top of the scale up', () => {
     expect([0, 0.7, 3, 40, 180].map(niceMax)).toEqual([1, 1, 5, 50, 200])
+    expect(niceMax(2.3)).toBe(2.5)
   })
 
   it('makes weeks of a long period, with the same total', () => {

@@ -37,7 +37,8 @@ export const STYLE = `
   }
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* A linked part of a page stops below the tabs, which stay at the top. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 60px; }
 body {
   margin: 0;
   background: var(--background);
@@ -100,7 +101,7 @@ dd { margin: 0; }
 .tile { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; min-width: 0; }
 .tile dd { font-size: 22px; font-weight: 700; }
 .tile.lead { grid-column: 1 / -1; }
-.tile.lead dd { font-size: 34px; }
+.tile.lead dd:not(.detail) { font-size: 34px; }
 .tile dd.detail { font-size: 12px; font-weight: 400; color: var(--muted); }
 .figures { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0; }
 .figures dd { font-size: 18px; font-weight: 600; }
@@ -126,7 +127,10 @@ input:not([type=hidden]) {
   display: block; width: 100%; max-width: 420px; font: inherit; font-size: 16px; padding: 8px 10px; margin-bottom: 10px;
   border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground);
 }
-input.mono { max-width: none; }
+textarea {
+  display: block; width: 100%; resize: none; padding: 8px 10px; margin-bottom: 10px; word-break: break-all;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground);
+}
 .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 13px; }
 
 .signin { max-width: 340px; padding-top: 15vh; }
@@ -159,7 +163,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
   .cards { grid-template-columns: 1fr 1fr; }
   .tiles { grid-template-columns: repeat(4, 1fr); }
   .tile.lead { grid-column: auto; }
-  .tile.lead dd { font-size: 22px; }
+  .tile.lead dd:not(.detail) { font-size: 22px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .pair section { margin: 0; }
 }

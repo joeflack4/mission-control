@@ -97,7 +97,7 @@ export function computersPage(view: ComputersView): Html {
         <h2>Key for ${view.newKey.name}</h2>
         <p>Copy it now. It is shown only once.</p>
         <label for="key">Key</label>
-        <input id="key" class="mono" readonly value="${view.newKey.key}" autofocus>
+        <textarea id="key" class="mono" rows="2" readonly autofocus spellcheck="false">${view.newKey.key}</textarea>
         <p>On that computer, open its own dashboard, then Computers. Under "Send from this computer", enter
           <span class="mono">${view.address}</span> as the address and this key, and save.</p>
       </section>` : ''}
