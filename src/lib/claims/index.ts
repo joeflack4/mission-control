@@ -160,6 +160,7 @@ export async function syncClaims(): Promise<void> {
     INSERT INTO claude_claims (id, session_id, cwd, kind, target, mentioned_repos, sentence, claimed_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET mentioned_repos = excluded.mentioned_repos, sentence = excluded.sentence
+    WHERE claude_claims.mentioned_repos IS NOT excluded.mentioned_repos OR claude_claims.sentence IS NOT excluded.sentence
   `)
   const remove = db.prepare('DELETE FROM claude_claims WHERE id = ?')
   db.transaction(() => {
