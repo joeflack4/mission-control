@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
 import { createKeyedRateLimiter, extractClientIp } from '@/lib/rate-limit'
 import { computerForKey, receiveEnabled, storeUpdate } from '@/lib/sync/receive'
-import { MAX_BODY_BYTES, SYNC_VERSION, updateSchema } from '@/lib/sync/schema'
+import { MAX_BODY_BYTES, SYNC_VERSION, VERSION_ERROR, isOtherVersion, updateSchema } from '@/lib/sync/schema'
 
 const computerLimiter = createKeyedRateLimiter({ windowMs: 60_000, maxRequests: 120, critical: true })
 /** Only refused requests count, so that a wrong key can't slow the right ones down. */
@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json({ error: 'The body is not JSON' }, { status: 400 })
     }
+    if (isOtherVersion(body)) return NextResponse.json(VERSION_ERROR, { status: 400 })
     const parsed = updateSchema.safeParse(body)
     if (!parsed.success) {
       // Say where, never what was sent.

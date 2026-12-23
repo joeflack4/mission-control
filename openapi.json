@@ -3035,7 +3035,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "version": {
-                    "const": 1
+                    "const": 2
                   },
                   "responses": {
                     "type": "array",
@@ -3177,6 +3177,12 @@
                         },
                         "subagents": {
                           "type": "integer"
+                        },
+                        "needsInput": {
+                          "type": "boolean"
+                        },
+                        "unread": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -3187,7 +3193,9 @@
                         "startedAt",
                         "lastActivityAt",
                         "status",
-                        "subagents"
+                        "subagents",
+                        "needsInput",
+                        "unread"
                       ]
                     }
                   },
@@ -3260,7 +3268,7 @@
             "description": "Stored"
           },
           "400": {
-            "description": "A field is missing, unlisted or out of bounds"
+            "description": "A field is missing, unlisted or out of bounds, or the sender uses another version of the format (field \"version\")"
           },
           "401": {
             "description": "No valid computer key"

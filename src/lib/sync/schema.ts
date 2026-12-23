@@ -5,7 +5,8 @@
 
 import { z } from 'zod'
 
-export const SYNC_VERSION = 1
+/** 2 added `needsInput` and `unread` to sessions. Sender and receiver must be the same version. */
+export const SYNC_VERSION = 2
 export const MAX_ITEMS = 1000
 export const MAX_BODY_BYTES = 4 * 1024 * 1024
 export const MAX_NAME = 120
@@ -71,6 +72,10 @@ const session = z.strictObject({
   lastActivityAt: time.nullable(),
   status: z.enum(SESSION_STATUSES),
   subagents: z.number().int().min(0).max(100_000),
+  /** Waiting on an answer: it asked a question. */
+  needsInput: z.boolean(),
+  /** It replied and probably hasn't been answered. A guess: transcripts have no read receipts. */
+  unread: z.boolean(),
 })
 
 const claim = z.strictObject({
@@ -84,6 +89,17 @@ const claim = z.strictObject({
   /** Marked "Not a claim" on the sending computer, so it doesn't count. */
   dismissed: z.boolean(),
 })
+
+/** Said by a receiver to a sender that uses another version of the format. */
+export const VERSION_ERROR = {
+  error: `This copy reads version ${SYNC_VERSION} of the update format. Update the older of the two apps.`,
+  code: 'version',
+  field: 'version',
+} as const
+
+/** True when a body says it is a version this copy doesn't read. */
+export const isOtherVersion = (body: unknown): boolean =>
+  typeof body === 'object' && body !== null && 'version' in body && body.version !== SYNC_VERSION
 
 export const updateSchema = z.strictObject({
   version: z.literal(SYNC_VERSION),

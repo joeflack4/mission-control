@@ -9,7 +9,7 @@ export const INTERVALS = [0, 5, 15, 60] as const
 export type Interval = (typeof INTERVALS)[number]
 
 export type SyncErrorCode =
-  | 'not_set_up' | 'local' | 'unreachable' | 'redirect' | 'refused_key' | 'not_receiving'
+  | 'other_version' | 'storage_full' | 'not_set_up' | 'local' | 'unreachable' | 'redirect' | 'refused_key' | 'not_receiving'
   | 'refused_data' | 'busy_receiver' | 'server' | 'not_a_copy' | 'settings_changed'
 
 export interface LastSync {

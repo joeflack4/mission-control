@@ -52,14 +52,14 @@ const response = (id: string, extra: object = {}) =>
   ({ id, sessionId: 's1', subagent: false, at: 1_790_000_000_000, model: 'claude-sonnet-5-6', usage, skill: null, task: null, ...extra })
 const session = (id = 's1', extra: object = {}) => ({
   id, title: 'Made-up title', project: 'demo-app', model: 'claude-sonnet-5-6',
-  startedAt: 1, lastActivityAt: 2, status: 'idle', subagents: 0, ...extra,
+  startedAt: 1, lastActivityAt: 2, status: 'idle', subagents: 0, needsInput: false, unread: false, ...extra,
 })
 const claim = (id = 'c1', extra: object = {}) => ({
   id, sessionId: 's1', kind: 'pr_merged', result: 'confirmed', claimedAt: 3, reason: 'GitHub shows it was merged.',
   evidenceUrl: 'https://github.com/demo-lab/app/pull/1', dismissed: false, ...extra,
 })
 const body = (parts: { responses?: unknown[]; sessions?: unknown[]; claims?: unknown[] } & Record<string, unknown> = {}) =>
-  ({ version: 1, responses: [], sessions: [], claims: [], ...parts })
+  ({ version: 2, responses: [], sessions: [], claims: [], ...parts })
 
 const send = (key: string | null, payload: unknown, headers: Record<string, string> = {}) =>
   updates.POST(new NextRequest('http://127.0.0.1/api/sync/updates', {
@@ -85,7 +85,7 @@ describe('what is accepted', () => {
     const { key } = add()
     const res = await send(key, body({ responses: [response('m1')], sessions: [session()], claims: [claim()] }))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, version: 1, received: { responses: 1, sessions: 1, claims: 1 } })
+    expect(await res.json()).toEqual({ ok: true, version: 2, received: { responses: 1, sessions: 1, claims: 1 } })
     expect(receive.listComputers().total).toMatchObject({ sessions: 1, claimsConfirmed: 1, claimsTotal: 1 })
   })
 
@@ -107,8 +107,8 @@ describe('what is accepted', () => {
   it.each([
     ['another top-level field', body({ computer: 'x' })],
     ['a field inside usage', body({ responses: [response('m1', { usage: { ...usage, prompt: 'x' } })] })],
-    ['another version', { ...body(), version: 2 }],
-    ['a missing list', { version: 1, responses: [], sessions: [] }],
+    ['another version', { ...body(), version: 3 }],
+    ['a missing list', { version: 2, responses: [], sessions: [] }],
     ['a missing field', body({ sessions: [{ id: 's1' }] })],
     ['a number sent as text', body({ responses: [response('m1', { at: '5' })] })],
     ['negative tokens', body({ responses: [response('m1', { usage: { ...usage, input: -1 } })] })],
@@ -129,6 +129,13 @@ describe('what is accepted', () => {
     const { key } = add()
     expect((await send(key, payload)).status).toBe(400)
     expect(count('sync_responses') + count('sync_sessions') + count('sync_claims')).toBe(0)
+  })
+
+  it('says when the sender uses another version of the format', async () => {
+    const { key } = add()
+    const res = await send(key, { ...body(), version: 1 })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: 'version', field: 'version', error: expect.stringContaining('Update the older') })
   })
 
   it('takes exactly 1,000 items', async () => {

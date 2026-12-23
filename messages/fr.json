@@ -2489,6 +2489,8 @@
     "lastSuccess": "Dernière réussite {when}",
     "noSuccess": "Aucune synchronisation réussie pour l’instant.",
     "errors": {
+      "other_version": "L'autre copie utilise une autre version du format de mise à jour. Mettez à jour la plus ancienne des deux applications.",
+      "storage_full": "L'autre copie n'a plus de place pour cet ordinateur. Les nouveaux éléments ne sont pas enregistrés tant qu'on n'en supprime pas là-bas.",
       "not_set_up": "Non configuré : enregistrez une adresse et une clé.",
       "local": "Impossible de lire les données locales. Voir le journal du serveur.",
       "unreachable": "Autre copie injoignable. Vérifiez l’adresse et qu’elle est démarrée.",

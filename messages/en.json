@@ -2489,6 +2489,8 @@
     "lastSuccess": "Last success {when}",
     "noSuccess": "No sync has worked yet.",
     "errors": {
+      "other_version": "The other copy uses a different version of the update format. Update the older of the two apps.",
+      "storage_full": "The other copy has no room left for this computer. New items are not stored until some are removed there.",
       "not_set_up": "Sync is not set up: save an address and a key.",
       "local": "Could not read the data on this computer. See the server log.",
       "unreachable": "Could not reach the other copy. Check the address and that it is running.",
