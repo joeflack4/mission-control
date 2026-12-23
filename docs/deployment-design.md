@@ -1,7 +1,7 @@
 # Design: the web version
 
 **Status: nothing is online.** Joe decided the approach on 2026-12-21 and 22. The web app is built and works on one machine
-([web/README.md](../web/README.md)). What's still open is at the end.
+([web/README.md](../web/README.md)).
 
 ## In short
 
@@ -118,7 +118,3 @@ Needed before real data goes online ([#23](https://github.com/joeflack4/mission-
 | Sign-in | The app's own, for Joe only. Cloudflare is a later improvement |
 | Session titles | May be sent |
 | Dashboards that also show other computers | On hold |
-
-## Still open
-
-1. Which workflows to turn on for this fork. Deploys need GitHub Actions: [#27](https://github.com/joeflack4/mission-control/issues/27)
