@@ -1,7 +1,7 @@
 # Design: the web version
 
-**Status: nothing is online.** Joe decided the approach on 2026-12-21 and 22. The web app is built and works on one machine
-([web/README.md](../web/README.md)).
+**Status: online since 2026-12-22,** with one computer sending every 15 minutes. Joe decided the approach on 2026-12-21 and 22. How to run and deploy it is in
+[web/README.md](../web/README.md).
 
 ## In short
 
