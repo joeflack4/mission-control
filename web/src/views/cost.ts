@@ -13,13 +13,16 @@ export const PERIOD_NAMES: Record<UsagePeriod, string> = { 1: 'Today', 7: '7 day
 const usd = (value: number) => formatUsd(LOCALE, value)
 const count = (value: number) => formatCount(LOCALE, value)
 
+/** Shortest first, all time last. */
+const PERIOD_ORDER = [...USAGE_PERIODS].sort((a, b) => (a || Infinity) - (b || Infinity))
+
 export const choices = (label: string, items: Array<{ href: string; name: string; current: boolean }>): Html => html`
   <nav class="choices" aria-label="${label}">
     <ul>${items.map(item => html`<li><a href="${item.href}"${item.current ? html` aria-current="true"` : ''}>${item.name}</a></li>`)}</ul>
   </nav>`
 
 export const periodChoices = (path: string, days: number, extra = ''): Html => choices('Period',
-  USAGE_PERIODS.map(period => ({ href: `${path}?days=${period}${extra}`, name: PERIOD_NAMES[period], current: period === days })))
+  PERIOD_ORDER.map(period => ({ href: `${path}?days=${period}${extra}`, name: PERIOD_NAMES[period], current: period === days })))
 
 const unpricedNote = (report: ClaudeUsageReport) => report.totals.unpricedTokens > 0
   ? html`<p class="alert">${count(report.totals.unpricedTokens)} tokens have no known price and are left out: ${report.byModel.filter(m => m.unpricedTokens > 0).map(m => `${m.model} (${count(m.unpricedTokens)})`).join(', ')}.</p>`

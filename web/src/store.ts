@@ -6,6 +6,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { SyncClaim, SyncResponse, SyncSession, Update } from '@/lib/sync/schema'
+import { TOTAL_ROWS_FACTOR } from './config.ts'
 import type { Db } from './db.ts'
 
 export const KEY_PATTERN = /^mcs_[A-Za-z0-9_-]{43}$/
@@ -96,7 +97,7 @@ const newKey = () => `mcs_${randomBytes(32).toString('base64url')}`
 const toJson = (value: unknown) => JSON.stringify(value, (_name, v) => (typeof v === 'string' ? v.toWellFormed() : v))
 
 export class StorageFull extends Error {
-  constructor(readonly limit: number) {
+  constructor(readonly limit: number, readonly who: 'computer' | 'app') {
     super('storage full')
   }
 }
@@ -226,7 +227,11 @@ export function createStore(db: Db, maxRows: number, now: () => number) {
         if (written.length === 0) return null
         const [row] = await query<{ items: number }>(
           'UPDATE computers SET items = items + $2, last_sync_at = $3 WHERE id = $1 RETURNING items', [current.id, added, time])
-        if (added > 0 && row.items > maxRows) throw new StorageFull(maxRows)
+        if (added > 0) {
+          if (row.items > maxRows) throw new StorageFull(maxRows, 'computer')
+          const [{ all }] = await query<{ all: number }>('SELECT SUM(items)::bigint AS all FROM computers')
+          if (all > maxRows * TOTAL_ROWS_FACTOR) throw new StorageFull(maxRows * TOTAL_ROWS_FACTOR, 'app')
+        }
         return { written, total: row.items }
       })
 

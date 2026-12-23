@@ -50,7 +50,7 @@ export function createReceiver(store: Store, secret: string, now: () => number) 
     } catch (error) {
       if (!(error instanceof StorageFull)) throw error
       return sendJson(res, 507, {
-        error: `This computer has reached its storage limit of ${error.limit} rows. Nothing from this update was stored.`,
+        error: `${error.who === 'app' ? 'The web app' : 'This computer'} has reached its storage limit of ${error.limit} rows. Nothing from this update was stored.`,
         code: 'storage_full',
       })
     }

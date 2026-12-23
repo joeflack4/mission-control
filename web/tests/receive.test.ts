@@ -263,6 +263,16 @@ describe('the storage limit', () => {
     expect(await small.db.query('SELECT COUNT(*) AS n FROM responses')).toEqual([{ n: 1 }])
   })
 
+  it('limits all computers together too', async () => {
+    await small.update(smallKey, full())
+    const second = await small.addComputer('Demo desktop')
+    expect((await small.update(second.key, body({ responses: [response('a'), response('b'), response('c')] }))).status).toBe(200)
+    const third = await small.addComputer('Demo tablet')
+    const reply = await small.update(third.key, body({ responses: [response('d')] }))
+    expect(reply.status).toBe(507)
+    expect(JSON.parse(reply.text).error).toContain('The web app has reached its storage limit of 6 rows')
+  })
+
   it('still takes changes to rows it has, and other computers', async () => {
     await small.update(smallKey, full())
     expect((await small.update(smallKey, body({ sessions: [session('s1', { title: 'changed' })] }))).status).toBe(200)
