@@ -1,0 +1,8 @@
+src/components/panels/claude-format.ts
+src/lib/claude-skills.ts
+src/lib/claude-usage.ts
+src/lib/claude-usage-report.ts
+src/lib/models.ts
+src/lib/provider-from-model.ts
+src/lib/sync/schema.ts
+src/lib/token-pricing.ts
