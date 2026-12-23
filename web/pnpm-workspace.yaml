@@ -1,0 +1,8 @@
+# Its own workspace, so that `pnpm install` here doesn't install the main app.
+packages:
+  - '.'
+
+onlyBuiltDependencies:
+  - esbuild
+
+minimumReleaseAge: 10080
