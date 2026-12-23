@@ -1,4 +1,4 @@
-# Mission Control, the web version
+# Mission Control Center, the web version
 
 A small app that receives what a Mission Control dashboard sends and shows it, also on a phone and while that computer is
 asleep. It's for one person. Design: [docs/deployment-design.md](../docs/deployment-design.md). It's online, for its owner only.
@@ -89,7 +89,7 @@ Secret Manager. The service is called `mission-control-web`.
 
 Once:
 
-1. Check that GitHub Actions is on for the repository ([#27](https://github.com/joeflack4/mission-control/issues/27)). It ran
+1. Check that GitHub Actions is on for the repository ([#27](https://github.com/joeflack4/mission-control-center/issues/27)). It ran
    this app's tests on its pull request.
 2. Create a Neon project of its own and copy its **pooled** connection string.
 3. Check that no service called `mission-control-web` exists in the Google project.

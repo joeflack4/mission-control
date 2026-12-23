@@ -10,10 +10,10 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 |---|---|
 | Claims | Finds statements in Claude Code sessions that something is finished (pull requests, issues, commits, checks, pages, files) and, when you ask, checks them against GitHub, the web page or the disk. It misses claims worded in other ways, and a page that loads or a file that exists doesn't prove what's in it |
 | Agent Tree | Shows Claude Code sessions and their sub-agents on this computer, with status, tokens and estimated cost |
-| Claude Code cost | A view on the Cost Tracker page shows cost by day, model, project and session, at API list prices. Added in [#29](https://github.com/joeflack4/mission-control/pull/29) |
+| Claude Code cost | A view on the Cost Tracker page shows cost by day, model, project and session, at API list prices. Added in [#29](https://github.com/joeflack4/mission-control-center/pull/29) |
 | Cost per skill | The same view splits the cost by Claude Code skill, in total and per day, and lets you join renamed skills. This computer only. The response in which Claude decides to use a skill counts as "No skill" except in scheduled runs, and a skill used late in a long conversation looks dearer |
 | Session list and chat view | Finds Claude Code and Codex sessions, and shows which are active |
-| Sync between copies | A computer's dashboard can send usage, session titles and claim results to one other copy, by hand or every few minutes, and the Computers page there shows each computer. Off until set up. In use from one computer ([#48](https://github.com/joeflack4/mission-control/issues/48)) |
+| Sync between copies | A computer's dashboard can send usage, session titles and claim results to one other copy, by hand or every few minutes, and the Computers page there shows each computer. Off until set up. In use from one computer ([#48](https://github.com/joeflack4/mission-control-center/issues/48)) |
 | Web version | A small app in [`web/`](../web/README.md) that receives a dashboard's updates and shows them behind a sign-in, on a phone too. Online since 2026-12-22, with one computer sending to it. Not checked on a real phone yet |
 | Office | Shows active sessions as a crew |
 | System monitor | CPU, memory, disk, processes |
@@ -22,7 +22,7 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 | Schedules | Lists the app's own 12 background jobs |
 | Security scan | Real checks of the computer and the app's settings |
 | Off switch | A Claude Code hook that refuses tool calls for one session, one project, one tool or command, or everything, also when this app is closed. Installed from the Off switch page, only when asked. It refuses the next call but can't interrupt one that is running. Command rules miss scripts and `sh -c`. A project's settings can turn hooks off. Installed on Joe's Mac, where it refused a test command in a running session |
-| Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control/pull/15) |
+| Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control-center/pull/15) |
 | Sign-in, roles, audit trail, settings | Work. The audit trail covers actions in the app, not what agents do |
 
 ## Works, but is wrong or incomplete

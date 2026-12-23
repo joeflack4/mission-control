@@ -1,13 +1,16 @@
 <div align="center">
 
-# Mission Control
+# Mission Control Center
+
+**Joe Flack's fork of [Mission Control](https://github.com/builderz-labs/mission-control) by Builderz Labs**, for running Claude Code
+agents, controlling what they may do, and checking what they say they did.
 
 Self-hosted control plane for operating AI agents.
 
 Dispatch tasks, inspect runs, review failures, track spend, and coordinate agent runtimes
 from one local dashboard backed by SQLite.
 
-An open-source project by [Builderz Labs](https://builderz.dev), created and maintained by [nyk](https://nyk.dev).
+The original, Mission Control, is an open-source project by [Builderz Labs](https://builderz.dev), created and maintained by [nyk](https://nyk.dev).
 It works with OpenClaw, Claude Code, Codex, and other runtimes - it is not part of any one of them.
 
 [![Quality Gate](https://github.com/builderz-labs/mission-control/actions/workflows/quality-gate.yml/badge.svg)](https://github.com/builderz-labs/mission-control/actions/workflows/quality-gate.yml)
@@ -21,7 +24,7 @@ It works with OpenClaw, Claude Code, Codex, and other runtimes - it is not part 
 
 ## About this fork
 
-This is [Joe Flack](https://github.com/joeflack4)'s fork of [Mission Control by Builderz Labs](https://github.com/builderz-labs/mission-control). Builderz Labs wrote the app. The fork is not endorsed by them.
+Mission Control Center is [Joe Flack](https://github.com/joeflack4)'s fork of [Mission Control by Builderz Labs](https://github.com/builderz-labs/mission-control). Builderz Labs wrote the app. The fork is not endorsed by them. The app's own pages still say "Mission Control".
 
 This fork is adding what's needed to run Claude Code agents on several computers, control what they may do, and check what they say they did. [Agent operations](docs/agent-ops.md) lists what we decided and what's still open. The [plan](docs/plan.md) lists what is added and who made what. [What works today](docs/status.md) is a tested list. Cost per skill is moving here from Joe's [skill-costs](https://github.com/joeflack4/skill-costs) and isn't finished yet.
 

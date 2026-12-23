@@ -52,7 +52,7 @@ const document = (title: string, body: Value): string => html`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark light">
-<title>${title} · Mission Control</title>
+<title>${title} · Mission Control Center</title>
 <link rel="stylesheet" href="/static/app.css">
 <link rel="icon" href="data:,">
 </head>
@@ -66,7 +66,7 @@ export function page(path: string, title: string, computers: ComputerState[], co
   return document(title, html`
 <a class="skip" href="#main">Skip to content</a>
 <header>
-  <p class="brand">Mission Control</p>
+  <p class="brand">Mission Control Center</p>
   <form method="post" action="/logout"><button class="quiet">Sign out</button></form>
 </header>
 <nav aria-label="Pages">
@@ -82,7 +82,7 @@ export function page(path: string, title: string, computers: ComputerState[], co
 export function loginPage(message?: string): string {
   return document('Sign in', html`
 <main class="signin">
-  <h1>Mission Control</h1>
+  <h1>Mission Control Center</h1>
   <form method="post" action="/login">
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>

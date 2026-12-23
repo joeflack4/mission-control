@@ -12,38 +12,38 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 
 | # | Decision | Why | Status |
 |---|---|---|---|
-| 1 | **Build on this fork,** and move [skill-costs](https://github.com/joeflack4/skill-costs) into it | One place for sessions, cost and checks | Cost per skill works on one computer. Several: [#33](https://github.com/joeflack4/mission-control/issues/33) |
-| 2 | **Check an agent's claims at the source:** GitHub, the web page or the disk. No model is asked | Agents often say "done" when it isn't, and another model is a poor judge of that ([study](https://arxiv.org/abs/2606.09863)) | First version built: [#17](https://github.com/joeflack4/mission-control/issues/17) |
-| 3 | **"Couldn't check" never counts as success** | Missing data shouldn't look good | Built for claims. The old scores still show 100% with no data: [#22](https://github.com/joeflack4/mission-control/issues/22) |
-| 4 | **Rules run in a hook on each computer,** outside the model, and work when this app is closed | A prompt is only a request, and the app may be down | Works on Joe's Mac: [#18](https://github.com/joeflack4/mission-control/issues/18) |
-| 5 | **An off switch** for a session, project, tool or everything | Someone has to be able to stop one agent quickly | Works on Joe's Mac: [#18](https://github.com/joeflack4/mission-control/issues/18) |
-| 6 | **Ask only about risky actions,** and record each decision | Users accept [93% of prompts](https://www.anthropic.com/engineering/claude-code-auto-mode), so frequent ones protect little | Next: [#19](https://github.com/joeflack4/mission-control/issues/19) |
-| 7 | **Jev, a decision model, may add a person's check, never remove one** | It's fast and cheap, but hostile text can sway it. It gets a short, cleaned description of an action, never its contents | After the rules: [#40](https://github.com/joeflack4/mission-control/issues/40) |
-| 8 | **A small web app shows what each computer last sent.** Local dashboards stay | One place to look, also from a phone, even while the computer sleeps. It can only receive and show, so a break-in there can't start anything | Online since 2026-12-22, with one computer: [#43](https://github.com/joeflack4/mission-control/issues/43) |
+| 1 | **Build on this fork,** and move [skill-costs](https://github.com/joeflack4/skill-costs) into it | One place for sessions, cost and checks | Cost per skill works on one computer. Several: [#33](https://github.com/joeflack4/mission-control-center/issues/33) |
+| 2 | **Check an agent's claims at the source:** GitHub, the web page or the disk. No model is asked | Agents often say "done" when it isn't, and another model is a poor judge of that ([study](https://arxiv.org/abs/2606.09863)) | First version built: [#17](https://github.com/joeflack4/mission-control-center/issues/17) |
+| 3 | **"Couldn't check" never counts as success** | Missing data shouldn't look good | Built for claims. The old scores still show 100% with no data: [#22](https://github.com/joeflack4/mission-control-center/issues/22) |
+| 4 | **Rules run in a hook on each computer,** outside the model, and work when this app is closed | A prompt is only a request, and the app may be down | Works on Joe's Mac: [#18](https://github.com/joeflack4/mission-control-center/issues/18) |
+| 5 | **An off switch** for a session, project, tool or everything | Someone has to be able to stop one agent quickly | Works on Joe's Mac: [#18](https://github.com/joeflack4/mission-control-center/issues/18) |
+| 6 | **Ask only about risky actions,** and record each decision | Users accept [93% of prompts](https://www.anthropic.com/engineering/claude-code-auto-mode), so frequent ones protect little | Next: [#19](https://github.com/joeflack4/mission-control-center/issues/19) |
+| 7 | **Jev, a decision model, may add a person's check, never remove one** | It's fast and cheap, but hostile text can sway it. It gets a short, cleaned description of an action, never its contents | After the rules: [#40](https://github.com/joeflack4/mission-control-center/issues/40) |
+| 8 | **A small web app shows what each computer last sent.** Local dashboards stay | One place to look, also from a phone, even while the computer sleeps. It can only receive and show, so a break-in there can't start anything | Online since 2026-12-22, with one computer: [#43](https://github.com/joeflack4/mission-control-center/issues/43) |
 | 9 | **It runs on Cloud Run and Neon,** like Joe's other apps | Close to $0 a month, and nothing new to look after | In use since 2026-12-22 |
-| 10 | **The web app has its own sign-in, for its owner only.** A security review comes before real data | It's small and new, unlike the full app, which stays offline. An extra sign-in in front is a later improvement | In use. Left of the review: [#23](https://github.com/joeflack4/mission-control/issues/23), [#46](https://github.com/joeflack4/mission-control/issues/46) |
-| 11 | **Reports hold numbers, names and session titles,** never prompts, replies, commands or file contents | Sessions contain private text. How titles could still leak: [#37](https://github.com/joeflack4/mission-control/issues/37) | Designed: [data list](deployment-design.md#what-leaves-each-computer) |
-| 12 | **Claude Code gets cost reports, not spending limits.** Limits are for platforms billed by use | It runs on a subscription, so its costs are estimates | Planned: [#53](https://github.com/joeflack4/mission-control/issues/53), [#54](https://github.com/joeflack4/mission-control/issues/54), [#55](https://github.com/joeflack4/mission-control/issues/55) |
-| 13 | **Count cost for each confirmed result** | Cost alone doesn't say what it bought | [#39](https://github.com/joeflack4/mission-control/issues/39) |
-| 14 | **Keep new code in separate files,** and take the original's security fixes first | Merges stay small and quick | In use; a regular check: [#38](https://github.com/joeflack4/mission-control/issues/38) |
-| 15 | **Automatic dispatch and the AI reviewer stay on** in the local copy | It runs only on its owner's computer. The web app can't start agents at all | Decided 2026-12-22: [#21](https://github.com/joeflack4/mission-control/issues/21) |
-| 16 | **Other apps with their own agents will send a short summary of each run,** without messages. They run elsewhere, not in this app | Enough for cost, failures and what waits for a person, with little private data | Planned, after the web app: [#62](https://github.com/joeflack4/mission-control/issues/62) |
+| 10 | **The web app has its own sign-in, for its owner only.** A security review comes before real data | It's small and new, unlike the full app, which stays offline. An extra sign-in in front is a later improvement | In use. Left of the review: [#23](https://github.com/joeflack4/mission-control-center/issues/23), [#46](https://github.com/joeflack4/mission-control-center/issues/46) |
+| 11 | **Reports hold numbers, names and session titles,** never prompts, replies, commands or file contents | Sessions contain private text. How titles could still leak: [#37](https://github.com/joeflack4/mission-control-center/issues/37) | Designed: [data list](deployment-design.md#what-leaves-each-computer) |
+| 12 | **Claude Code gets cost reports, not spending limits.** Limits are for platforms billed by use | It runs on a subscription, so its costs are estimates | Planned: [#53](https://github.com/joeflack4/mission-control-center/issues/53), [#54](https://github.com/joeflack4/mission-control-center/issues/54), [#55](https://github.com/joeflack4/mission-control-center/issues/55) |
+| 13 | **Count cost for each confirmed result** | Cost alone doesn't say what it bought | [#39](https://github.com/joeflack4/mission-control-center/issues/39) |
+| 14 | **Keep new code in separate files,** and take the original's security fixes first | Merges stay small and quick | In use; a regular check: [#38](https://github.com/joeflack4/mission-control-center/issues/38) |
+| 15 | **Automatic dispatch and the AI reviewer stay on** in the local copy | It runs only on its owner's computer. The web app can't start agents at all | Decided 2026-12-22: [#21](https://github.com/joeflack4/mission-control-center/issues/21) |
+| 16 | **Other apps with their own agents will send a short summary of each run,** without messages. They run elsewhere, not in this app | Enough for cost, failures and what waits for a person, with little private data | Planned, after the web app: [#62](https://github.com/joeflack4/mission-control-center/issues/62) |
+| 17 | **The fork is called Mission Control Center** | Joe's choice. Builderz Labs' license, notice and credit stay | Decided 2026-12-22: [#26](https://github.com/joeflack4/mission-control-center/issues/26) |
 
 ## What is needed next
 
 | Area | Issues |
 |---|---|
-| **Control** | Approvals by risk [#19](https://github.com/joeflack4/mission-control/issues/19), Jev [#40](https://github.com/joeflack4/mission-control/issues/40) |
-| **Evaluation** | Tests from failures [#20](https://github.com/joeflack4/mission-control/issues/20), honest scores [#22](https://github.com/joeflack4/mission-control/issues/22) |
-| **Web and several computers** | Web app [#43](https://github.com/joeflack4/mission-control/issues/43), cloud sessions [#8](https://github.com/joeflack4/mission-control/issues/8). On hold: other computers in each dashboard [#51](https://github.com/joeflack4/mission-control/issues/51), requests [#52](https://github.com/joeflack4/mission-control/issues/52) |
-| **Security** | Ways round the off switch [#58](https://github.com/joeflack4/mission-control/issues/58), web app review [#23](https://github.com/joeflack4/mission-control/issues/23), changed MCP tools [#41](https://github.com/joeflack4/mission-control/issues/41), following the original [#38](https://github.com/joeflack4/mission-control/issues/38) |
-| **Cost** | Cost for each confirmed result [#39](https://github.com/joeflack4/mission-control/issues/39), skills across computers [#33](https://github.com/joeflack4/mission-control/issues/33), platforms and limits [#53](https://github.com/joeflack4/mission-control/issues/53) |
+| **Control** | Approvals by risk [#19](https://github.com/joeflack4/mission-control-center/issues/19), Jev [#40](https://github.com/joeflack4/mission-control-center/issues/40) |
+| **Evaluation** | Tests from failures [#20](https://github.com/joeflack4/mission-control-center/issues/20), honest scores [#22](https://github.com/joeflack4/mission-control-center/issues/22) |
+| **Web and several computers** | Web app [#43](https://github.com/joeflack4/mission-control-center/issues/43), cloud sessions [#8](https://github.com/joeflack4/mission-control-center/issues/8). On hold: other computers in each dashboard [#51](https://github.com/joeflack4/mission-control-center/issues/51), requests [#52](https://github.com/joeflack4/mission-control-center/issues/52) |
+| **Security** | Ways round the off switch [#58](https://github.com/joeflack4/mission-control-center/issues/58), web app review [#23](https://github.com/joeflack4/mission-control-center/issues/23), changed MCP tools [#41](https://github.com/joeflack4/mission-control-center/issues/41), following the original [#38](https://github.com/joeflack4/mission-control-center/issues/38) |
+| **Cost** | Cost for each confirmed result [#39](https://github.com/joeflack4/mission-control-center/issues/39), skills across computers [#33](https://github.com/joeflack4/mission-control-center/issues/33), platforms and limits [#53](https://github.com/joeflack4/mission-control-center/issues/53) |
 
 ## Still to decide
 
-- Whether computers may ever accept requests from the web app, and which: [#11](https://github.com/joeflack4/mission-control/issues/11)
-- Whether other apps may ever send full run details: [#62](https://github.com/joeflack4/mission-control/issues/62)
-- A name for the fork: [#26](https://github.com/joeflack4/mission-control/issues/26)
+- Whether computers may ever accept requests from the web app, and which: [#11](https://github.com/joeflack4/mission-control-center/issues/11)
+- Whether other apps may ever send full run details: [#62](https://github.com/joeflack4/mission-control-center/issues/62)
 
 ## Left out on purpose
 
@@ -58,8 +58,8 @@ This app watches the coding agents that build software. CarePath's agent works i
 | Idea | Here | In CarePath |
 |---|---|---|
 | Proof of work | GitHub, the web page or the disk | [The patient's record](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#checking-the-result) |
-| Stopping an agent | Off switch, [#18](https://github.com/joeflack4/mission-control/issues/18) | [Tool switches and pause](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#tools) |
-| Approvals | By risk, [#19](https://github.com/joeflack4/mission-control/issues/19) | One exact change, built |
-| Jev | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) | Routing, and asking for a person, [#77](https://github.com/joeflack4/CarePath/issues/77) |
-| Failures into tests | [#20](https://github.com/joeflack4/mission-control/issues/20) | [#82](https://github.com/joeflack4/CarePath/issues/82) |
-| Cost of a confirmed result | [#39](https://github.com/joeflack4/mission-control/issues/39) | [Built](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#evaluation) |
+| Stopping an agent | Off switch, [#18](https://github.com/joeflack4/mission-control-center/issues/18) | [Tool switches and pause](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#tools) |
+| Approvals | By risk, [#19](https://github.com/joeflack4/mission-control-center/issues/19) | One exact change, built |
+| Jev | Risky tool calls, [#40](https://github.com/joeflack4/mission-control-center/issues/40) | Routing, and asking for a person, [#77](https://github.com/joeflack4/CarePath/issues/77) |
+| Failures into tests | [#20](https://github.com/joeflack4/mission-control-center/issues/20) | [#82](https://github.com/joeflack4/CarePath/issues/82) |
+| Cost of a confirmed result | [#39](https://github.com/joeflack4/mission-control-center/issues/39) | [Built](https://github.com/joeflack4/CarePath/blob/main/docs/design-agents.md#evaluation) |

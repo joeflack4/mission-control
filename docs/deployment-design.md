@@ -31,9 +31,9 @@ The Mac keeps its own local dashboard. A small web app shows the same informatio
 
 ## Later
 
-- **Each local dashboard also shows the other computers** ([#51](https://github.com/joeflack4/mission-control/issues/51)). On hold.
-- **Claude's own cloud sessions** in the same view ([#8](https://github.com/joeflack4/mission-control/issues/8)).
-- **Requests between computers** ([#52](https://github.com/joeflack4/mission-control/issues/52)), described next.
+- **Each local dashboard also shows the other computers** ([#51](https://github.com/joeflack4/mission-control-center/issues/51)). On hold.
+- **Claude's own cloud sessions** in the same view ([#8](https://github.com/joeflack4/mission-control-center/issues/8)).
+- **Requests between computers** ([#52](https://github.com/joeflack4/mission-control-center/issues/52)), described next.
 
 ## Requests between computers
 
@@ -41,7 +41,7 @@ A request would wait in the web app until the other computer picks it up, does i
 
 | Kind | Example | If it's built |
 |---|---|---|
-| Stop | Use the [off switch](https://github.com/joeflack4/mission-control/issues/18) on the PC from the Mac | Allowed |
+| Stop | Use the [off switch](https://github.com/joeflack4/mission-control-center/issues/18) on the PC from the Mac | Allowed |
 | Harmless work | "Check claims now" | Off |
 | Work for an agent | Send a message to a session, or start one | Off |
 
@@ -58,7 +58,7 @@ The last kind means that someone who breaks into the web app could give the agen
 | Claim results: kind, result, reason, time, link to GitHub | The agent's sentence |
 | | Keys or passwords, other than the computer's own key |
 
-A title is sent only when the session was given one, never its first prompt. Paths and known kinds of secrets are cut out of titles, but a title can still hold private details. [#37](https://github.com/joeflack4/mission-control/issues/37) lists how they could leak, and adds a setting to leave them out for chosen projects.
+A title is sent only when the session was given one, never its first prompt. Paths and known kinds of secrets are cut out of titles, but a title can still hold private details. [#37](https://github.com/joeflack4/mission-control-center/issues/37) lists how they could leak, and adds a setting to leave them out for chosen projects.
 
 The web app refuses any field that isn't on the list.
 
@@ -84,11 +84,11 @@ hour. Not measured on Neon.
 - Everything except the sign-in page and the health check needs it. That includes every data route.
 - **Each computer has its own key,** which can only send that computer's updates. It can't read anything, and Joe can cancel it.
 
-An extra sign-in in front, such as Cloudflare, isn't needed for this. It's a possible later improvement: [#46](https://github.com/joeflack4/mission-control/issues/46).
+An extra sign-in in front, such as Cloudflare, isn't needed for this. It's a possible later improvement: [#46](https://github.com/joeflack4/mission-control-center/issues/46).
 
 ## Security review
 
-Needed before real data goes online ([#23](https://github.com/joeflack4/mission-control/issues/23)).
+Needed before real data goes online ([#23](https://github.com/joeflack4/mission-control-center/issues/23)).
 
 - [ ] Every page and data route is refused without signing in. A test walks through all of them.
 - [ ] A computer's key is refused everywhere except the route for updates.
