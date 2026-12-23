@@ -1,0 +1,127 @@
+# Mission Control, the web version
+
+A small app that receives what a Mission Control dashboard sends and shows it, also on a phone and while that computer is
+asleep. It's for one person. Design: [docs/deployment-design.md](../docs/deployment-design.md). **It isn't online yet.**
+
+It can receive updates and show them, and nothing else: it runs no commands, reads no files and calls no other address. The
+only thing it connects to is its database.
+
+| Page | Shows |
+|---|---|
+| Now | Sessions that need you, then running ones, then recent ones |
+| Cost | Total, by day, model and project, at API list prices |
+| Skills | Cost per skill |
+| Claims | How many claims were confirmed, contradicted ones first |
+| Computers | Add a computer, see its key once, replace or cancel it, last sync |
+
+Every page says for each computer whether it's live (a sync in the last 35 minutes) or "as of" when. A session that a
+quiet computer last reported as running is shown as "was running".
+
+## How it shares code
+
+The message format, pricing and cost grouping are the main app's own files, bundled at build time. The list is in
+[shared-files.txt](shared-files.txt), and a test fails if the build takes anything else from the main app.
+
+Sender and receiver must use the same version of the format (now 2). If they differ, the sending dashboard says so on its
+Computers page.
+
+## Run it on one machine, with made-up data
+
+You need Node 22.18 or newer (the container uses 24), pnpm, and a Postgres server used only for this.
+
+```bash
+cd web
+pnpm install
+pnpm build
+# A password hash for trying it out. Choose your own password.
+read -rs WEB_PASSWORD && export WEB_PASSWORD
+export WEB_PASSWORD_HASH="$(node -e 'import("./src/password.ts").then(async m => console.log(await m.hashPassword(process.env.WEB_PASSWORD)))')"
+export SESSION_SECRET="$(openssl rand -hex 32)"
+export DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/mission_control_web
+HOST=127.0.0.1 PORT=3232 pnpm start
+```
+
+Open http://127.0.0.1:3232, sign in, and add a computer on the Computers page. Then, in another folder, start a local
+dashboard with a made-up Claude home and point it at the web app:
+
+```bash
+node scripts/demo/make-claude-home.mjs /tmp/demo-claude
+MC_CLAUDE_HOME=/tmp/demo-claude MISSION_CONTROL_DATA_DIR=/tmp/demo-data pnpm dev
+```
+
+In the dashboard: Computers, "Send from this computer", address `http://127.0.0.1:3232`, the key, Save, Sync now.
+
+| Setting | Needed | What it is |
+|---|---|---|
+| `DATABASE_URL` | yes | Postgres. Anywhere but this machine, the connection is encrypted and the certificate checked |
+| `WEB_PASSWORD_HASH` | yes | The password's scrypt hash. There is no default password |
+| `SESSION_SECRET` | yes | At least 32 characters. Changing it signs out every browser |
+| `PORT`, `HOST` | no | 8080 and 0.0.0.0 |
+| `TZ` | no | Time zone for days and times, like `America/New_York`. UTC if unset |
+| `MAX_ROWS_PER_COMPUTER` | no | 300,000. All computers together may keep twice that |
+
+## Tests
+
+```bash
+export TEST_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/postgres   # it creates and drops its own databases
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm api:parity   # the main app's real sender against this app; needs `pnpm install` in the folder above too
+```
+
+To see how a quiet computer looks, [tests/support/clock-server.ts](tests/support/clock-server.ts) runs the app with a clock
+that can be moved. It isn't part of the built app.
+
+## Sign-in and keys
+
+- One password, made by the setup script and kept in the Mac's Keychain. The app gets only its hash.
+- The sign-in lasts 30 days, in a cookie that scripts can't read and other sites can't send.
+- To sign out everywhere: `node scripts/set-secrets.ts --project PROJECT --new-session-secret`, then deploy again.
+- Wrong passwords: 5 for each address and 30 in total every 15 minutes, also after a restart.
+- Each computer has its own key, which can only send that computer's updates. Only its hash is stored.
+
+## Put it online
+
+Not done yet. Real data should wait for the security review ([#23](https://github.com/joeflack4/mission-control/issues/23)).
+It uses the same services as Joe's other apps: Cloud Run (one instance, 512 MB, asleep when idle), a free Neon database and
+Secret Manager. The service is called `mission-control-web`.
+
+Once:
+
+1. Turn on GitHub Actions for the repository ([#27](https://github.com/joeflack4/mission-control/issues/27)).
+2. Create a Neon project of its own and copy its **pooled** connection string.
+3. Check that no service called `mission-control-web` exists in the Google project.
+4. Create the account the app runs as:
+   ```bash
+   gcloud iam service-accounts create mission-control-web-runtime --project PROJECT
+   gcloud iam service-accounts add-iam-policy-binding mission-control-web-runtime@PROJECT.iam.gserviceaccount.com \
+     --project PROJECT --member serviceAccount:DEPLOYER_EMAIL --role roles/iam.serviceAccountUser
+   ```
+5. On the Mac: `node web/scripts/set-secrets.ts --project PROJECT`. It asks for the connection string without showing it,
+   makes the password, keeps it in Keychain as `mission-control-web-password`, and puts the three secrets in Secret Manager.
+6. Let that account read those three secrets and nothing else:
+   ```bash
+   for name in database-url password-hash session-secret; do
+     gcloud secrets add-iam-policy-binding "mission-control-web-$name" --project PROJECT \
+       --member serviceAccount:mission-control-web-runtime@PROJECT.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+   done
+   ```
+7. Check that the keyless sign-in from GitHub trusts this repository, on `main` only.
+8. In the repository, add the secrets `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+   `GCP_BUILDER_SA` and `GCP_RUNTIME_SA`, and the variables `WEB_TZ` and `WEB_DEPLOY` (`true`).
+
+Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer and give its key to the Mac's dashboard.
+
+## What isn't tested
+
+- Nothing has been deployed: not Cloud Run, Neon, Secret Manager, the deploy script or the deploy job.
+- `set-secrets.ts` was tested with stand-ins for `gcloud` and the Keychain only.
+- One sending computer at a time on a real dashboard, on a Mac. A second one only with made-up updates and the sender's tests.
+- A real phone. The pages were checked in Chrome at 390 and 1440 pixels wide.
+
+## Limits worth knowing
+
+- Skills joined under one name on a computer's dashboard are counted apart here: the names aren't sent.
+- The first page after the app wakes reads everything from the database. With a very large history that takes a few
+  seconds and uses Neon's data transfer allowance.
+- A full computer is refused new items, and its dashboard says so. Nothing is deleted by itself.
+- The per-computer rate limit starts again when the app restarts. The limit on wrong passwords doesn't.
