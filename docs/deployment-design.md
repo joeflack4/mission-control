@@ -1,47 +1,50 @@
-# Design: a cloud server as the bridge
+# Design: the web version
 
-**Status: nothing is online.** Joe decided the approach on 2026-12-21. What's still open is at the end.
+**Status: nothing is online.** Joe decided the approach on 2026-12-21 and 22. What's still open is at the end.
 
 ## In short
 
-Each computer keeps its own local dashboard, which also works offline. A cloud server is the bridge between them:
-
-1. **Every computer sends its updates there** ([#48](https://github.com/joeflack4/mission-control/issues/48)).
-2. **Every computer downloads what the others sent,** so each dashboard shows all of them ([#51](https://github.com/joeflack4/mission-control/issues/51)).
-3. **Requests can pass through it,** such as "stop this agent" ([#52](https://github.com/joeflack4/mission-control/issues/52)).
-
-The cloud server runs the same app, so Joe can also open it in a browser, behind a sign-in.
+The Mac keeps its own local dashboard. A small web app shows the same information from anywhere, also on a phone. It shows what the Mac last sent, and when that was, so it still works while the Mac is asleep.
 
 ```
- Mac: local dashboard <──┐
-                         ├── each computer connects out, over HTTPS ──> cloud server <── sign-in <── browser
- PC:  local dashboard <──┘
+ Mac: local dashboard ── sends updates, over HTTPS ──> web app (Cloud Run) ──> database (Neon)
+                                                             ^
+                                             browser or phone, after signing in
 ```
 
-Computers only connect out. None needs an open port, a tunnel such as ngrok, or a private network such as Tailscale.
+**The web app is a separate, small app in this repo, not a copy of the whole dashboard.** It can receive updates and show them, and nothing else. It can't start agents, run commands or read files, because that code isn't in it. So the original app's known weak spots don't go online either.
+
+## What it shows
+
+- Which sessions are running, which need Joe, and which are finished
+- Cost by day, model, project and skill
+- Claims, and how many were confirmed
+- For each computer: live, or "as of" the time it last sent something
 
 ## How it works
 
-- **Sending:** the app already reads the transcripts, so it also sends the updates. There's a "Sync now" button, and automatic sync every few minutes. Both are off until Joe sets them up. A preview shows exactly what would be sent.
-- **Staying in sync:** only changes are sent. After a break, a computer catches up. Every response, session and claim has its own ID, so sending one twice changes nothing, and a response reported by two computers counts once.
-- **Downloading:** a computer asks for what the others sent since last time, and keeps it apart from its own data.
-- **Delay:** updates and requests arrive at the next sync, not at once. How often that is can be set.
-- **Offline computers:** the cloud server keeps the last update and shows when it arrived. After 24 hours without one, the computer shows as offline.
-- **Changes made by hand:** the "Not a claim" mark is sent, so the claim numbers match. Joined skill names stay on one dashboard at first. Syncing them is part of [#51](https://github.com/joeflack4/mission-control/issues/51).
-- **The cloud copy runs in "hub mode",** which turns off everything that can run commands there.
-- **Computers without the app:** the script from Joe's [skill-costs](https://github.com/joeflack4/skill-costs) sends usage only. The cloud server can accept its format later.
+- **Sending:** the local dashboard sends updates by itself every 15 minutes, or when Joe presses "Sync now". Off until it's set up. A preview shows exactly what would be sent.
+- **Staying in sync:** only changes are sent. After a break, the Mac catches up. Every response, session and claim has its own ID, so sending one twice changes nothing.
+- **The Mac only connects out.** It needs no open port, no tunnel such as ngrok, and no private network such as Tailscale.
+- **Other computers** can send to the same web app later, each with its own key.
+
+## Later
+
+- **Each local dashboard also shows the other computers** ([#51](https://github.com/joeflack4/mission-control/issues/51)). On hold.
+- **Claude's own cloud sessions** in the same view ([#8](https://github.com/joeflack4/mission-control/issues/8)).
+- **Requests between computers** ([#52](https://github.com/joeflack4/mission-control/issues/52)), described next.
 
 ## Requests between computers
 
-A request waits on the cloud server until the other computer picks it up, does it and reports back.
+A request would wait in the web app until the other computer picks it up, does it and reports back.
 
-| Kind | Example | At first |
+| Kind | Example | If it's built |
 |---|---|---|
 | Stop | Use the [off switch](https://github.com/joeflack4/mission-control/issues/18) on the PC from the Mac | Allowed |
 | Harmless work | "Check claims now" | Off |
 | Work for an agent | Send a message to a session, or start one | Off |
 
-The last kind means that someone who breaks into the cloud server could give the agents work. So **each computer decides which kinds it accepts,** and that can only be changed on that computer. A request can never loosen a computer's own rules.
+The last kind means that someone who breaks into the web app could give the agents work. So **each computer decides which kinds it accepts,** and that can only be changed on that computer. A request can never loosen a computer's own rules.
 
 ## What leaves each computer
 
@@ -56,72 +59,63 @@ The last kind means that someone who breaks into the cloud server could give the
 
 A title is sent only when the session was given one, never its first prompt. Paths and known kinds of secrets are cut out of titles, but a title can still hold private details. [#37](https://github.com/joeflack4/mission-control/issues/37) lists how they could leak, and adds a setting to leave them out for chosen projects.
 
-The cloud server refuses any field that isn't on the list.
+The web app refuses any field that isn't on the list.
 
-## Where the cloud server runs
+## Where it runs
 
-The app needs SQLite on a lasting disk and runs jobs all the time, so it needs a machine that stays on.
+It uses what Joe's other apps already use:
 
-| Option | Cost a month | Notes |
+| Part | Choice | Cost a month |
 |---|---|---|
-| **Small Google virtual machine** (suggested) | About $0 to $12 | The same app. One more machine to update |
-| Cloud Run + Postgres | About $47, if it's always on | Managed, but moving the app to Postgres is a large change |
+| App | Google Cloud Run, asleep when nobody uses it, at most one copy | Usually $0 |
+| Database | Neon Postgres, free plan, in its own project | $0 |
+| Deploys | GitHub Actions, without stored Google keys | $0 |
+| Secrets | Google Secret Manager | A few cents at most |
 
-- Google's [free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) includes one e2-micro machine and 30 GB of standard disk in some US regions. Whether 1 GB of memory is enough hasn't been tested. The app used about 310 MB here.
-- The next size up, e2-small, is about $12 a month according to a third-party price list. Check Google's calculator first, including the charge for an external address.
+**Why every 15 minutes:** Neon's [free plan](https://neon.com/pricing) has 100 compute hours a month for each project, and the database stays awake for 5 minutes after each use. At its smallest size, syncing every 5 minutes would keep it awake all the time and use about 180. Every 15 minutes uses about 60 to 70, less when the Mac sleeps.
 
 ## Sign-in
 
-This is a separate piece of work: [#46](https://github.com/joeflack4/mission-control/issues/46). The sync can be built and tested without it, but nothing goes online before it.
+- **One account, for Joe only,** with a long password made by the setup script, as in his other private apps. There's no sign-up page.
+- Wrong passwords are limited. The session cookie is secure and can't be read by scripts.
+- Everything except the sign-in page and the health check needs it. That includes every data route.
+- **Each computer has its own key,** which can only send that computer's updates. It can't read anything, and Joe can cancel it.
 
-The sign-in is checked **in front of** the app, so a flaw in the app's own sign-in doesn't expose it. The app's own sign-in stays on behind it.
-
-| Sign-in in front | Cost a month | Notes |
-|---|---|---|
-| **Cloudflare Access + Tunnel** | [$0 for up to 50 users](https://www.cloudflare.com/plans/zero-trust-services/) | The machine only connects outward, so it needs no open port. Computers get through with [their own tokens](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/). Cloudflare can see the traffic, titles included. Needs an account with [payment details](https://developers.cloudflare.com/cloudflare-one/setup/), and a [domain whose name servers are moved to Cloudflare](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) |
-| Google Identity-Aware Proxy | About $18, for the [load balancer](https://cloud.google.com/load-balancing/pricing) it needs in front of a virtual machine | Stays within Google Cloud. The app's port must be closed to everything else, or the sign-in can be bypassed |
-
-Don't move the name servers of a domain that already runs short links or other sites without checking those first.
-
-**Keys:** each computer has its own key for the cloud server. It can send that computer's updates, download the others' updates and requests, and nothing else. It can be cancelled by itself. A stolen key would show the other computers' session titles and costs, so keys are kept in the system's secure storage.
+An extra sign-in in front, such as Cloudflare, isn't needed for this. It's a possible later improvement: [#46](https://github.com/joeflack4/mission-control/issues/46).
 
 ## Security review
 
-Needed in full before the cloud server goes online with real data.
+Needed before real data goes online ([#23](https://github.com/joeflack4/mission-control/issues/23)).
 
-The original had nine published security advisories in December 2026, all fixed in 2.4.0 and 2.4.1. Treat it as young code.
-
-- [ ] Hub mode refuses dispatch, web terminal, gateway control, runtime installs, skill edits and file browsing. A test checks every route that can run a command or write a file.
-- [ ] A computer's key gets a refusal on every route except updates and requests.
-- [ ] A computer refuses every kind of request it hasn't been set to accept. A changed, repeated or expired request does nothing.
-- [ ] Updates have a size limit, a rate limit, a storage limit for each computer, and a fixed list of fields. Text is shown as text, never as HTML.
-- [ ] The app listens only on the machine itself, and only the front sign-in passes requests to it. Checked from outside.
-- [ ] Every address, including the one for updates, is refused without the front sign-in or a computer's token. Only Joe's account gets in.
-- [ ] Keys are in files only their owner can read, never in the repo or logs.
+- [ ] Every page and data route is refused without signing in. A test walks through all of them.
+- [ ] A computer's key is refused everywhere except the route for updates.
+- [ ] Updates have a size limit, a rate limit, a storage limit for each computer, and a fixed list of fields. A wrong key is refused before the body is read.
+- [ ] Text from computers is shown as text, never as HTML. Strict browser security headers.
+- [ ] The container runs without admin rights, and its Google account can read only its own secrets.
+- [ ] Keys and passwords are stored as hashes, and never logged.
 - [ ] No known high-risk problems in the packages used.
-- [ ] Nightly backup, encrypted, and a restore that was actually tried.
-- [ ] Session titles are covered: who can read them, in the app, the backups and the logs.
-- [ ] A way to notice new advisories for the original project.
+- [ ] Session titles are covered: who can read them in the app, the database, backups and logs.
+- [ ] A backup, and a restore that was actually tried.
+- [ ] Search engines are told to stay away.
 
 ## Build order
 
-1. Sending updates, tested with made-up data and every copy on one machine.
-2. Downloading the other computers' updates, tested the same way.
-3. Requests: "stop" only.
-4. Hub mode and its tests.
-5. The front sign-in, tested online with made-up data only.
-6. Full security review, then real data from the Mac and the PC.
+1. The web app, tested with made-up data on one machine.
+2. Security review.
+3. Online with made-up data. Check the sign-in from outside.
+4. Real data from the Mac.
 
 ## Decided
 
-| Question | Decision, 2026-12-21 |
+| Question | Decision |
 |---|---|
-| How the computers connect | A cloud server is the bridge. No private network such as Tailscale |
-| Local or web | Both. The local dashboards stay, and sync through the cloud server |
+| How the web version gets its data | The Mac sends it. No Tailscale or ngrok |
+| Local or web | Both. The local dashboard stays |
+| Where it runs | Cloud Run and Neon, like Joe's other apps |
+| Sign-in | The app's own, for Joe only. Cloudflare is a later improvement |
 | Session titles | May be sent |
+| Dashboards that also show other computers | On hold |
 
 ## Still open
 
-1. Which sign-in goes in front? [#46](https://github.com/joeflack4/mission-control/issues/46)
-2. Which machine runs it? [#43](https://github.com/joeflack4/mission-control/issues/43)
-3. May computers accept requests other than "stop"? [#11](https://github.com/joeflack4/mission-control/issues/11)
+1. Which workflows to turn on for this fork. Deploys need GitHub Actions: [#27](https://github.com/joeflack4/mission-control/issues/27)

@@ -53,19 +53,22 @@ What each Claude Code skill costs. This moves here from [skill-costs](https://gi
 
 One small Claude Code hook runs before every tool call, sub-agents included, and reads a rules file on that computer.
 
-- **Done. Off switch:** for one session, one project, one tool or command, or everything. The next tool call is refused. Built and checked, not yet installed on Joe's computers.
+- **Done. Off switch:** for one session, one project, one tool or command, or everything. The next tool call is refused. Installed on Joe's Mac.
 - **Not done. Approval by risk:** most calls pass without a prompt. Risky ones ask (publish, deploy, delete, send, spend). A few are always refused. The aim is few prompts, so people read them.
 - **Record:** every refusal and approval, with the rule and the reason. Done for the off switch's refusals.
 
 **Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. A refusal holds [even when permission prompts are bypassed](https://code.claude.com/docs/en/hooks-guide). An agent that can edit its own settings could remove the hook, so the app shows when it's missing. Cloud sessions don't read this computer's settings, so the switch doesn't reach them. Claude Code can also be started without hooks, and a project's settings can turn them off.
 
-### 4. Several computers
+### 4. Web version
 
-A cloud server is the bridge. Each computer keeps its own dashboard, sends its updates to the cloud server, and downloads what the others sent. Requests such as "stop" can pass the same way. The design is in [deployment-design.md](deployment-design.md).
+A small web app shows what the Mac's dashboard last sent, also on a phone. It runs on Cloud Run with a Neon database, behind a sign-in for Joe only. It can only receive and show, so nothing can be started or changed on the Mac from there. The design is in [deployment-design.md](deployment-design.md).
 
-### 5. Going online
+- **Done.** The local dashboard can send updates.
+- **Not done.** The web app, a security review, and putting it online.
 
-The cloud server goes online behind a sign-in that only Joe can pass, after a full security review. Dispatch, the web terminal and anything else that can run commands are off there. The sign-in is its own piece of work: [#46](https://github.com/joeflack4/mission-control/issues/46).
+### 5. Several computers
+
+On hold. Other computers can send to the same web app, each local dashboard can show the others, and requests such as "stop" can pass between them.
 
 ### 6. Tests from failures
 
