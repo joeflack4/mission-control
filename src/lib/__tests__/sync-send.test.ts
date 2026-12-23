@@ -184,6 +184,16 @@ describe('sender to receiver', () => {
     expect(await send.runSync()).toMatchObject({ lastError: { code, status }, lastSent: 0 })
   })
 
+  it('writes no claim or sent item again when nothing changed', async () => {
+    demoHome()
+    await send.runSync()
+    const changes = () => (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
+    const before = changes()
+    await send.runSync()
+    // A status can move on; the result of this sync is the one row that is always written.
+    expect(changes() - before).toBeLessThanOrEqual(3)
+  })
+
   it('sends which sessions need an answer', async () => {
     demoHome()
     await send.runSync()

@@ -38,13 +38,14 @@ const hashOf = (item: unknown) => createHash('sha256').update(JSON.stringify(ite
 
 /** The items the other copy doesn't have yet, or has an older version of. */
 function changed(items: SyncItems): Pending[] {
-  const sent = getDatabase().prepare('SELECT hash FROM sync_sent WHERE kind = ? AND id = ?')
+  // One query for each kind, however many items there are.
+  const sent = getDatabase().prepare('SELECT id, hash FROM sync_sent WHERE kind = ?')
   const pending: Pending[] = []
   for (const kind of KINDS) {
+    const hashes = new Map((sent.all(kind) as Array<{ id: string; hash: string }>).map(row => [row.id, row.hash]))
     for (const item of items[kind]) {
       const hash = hashOf(item)
-      const row = sent.get(kind, item.id) as { hash: string } | undefined
-      if (row?.hash !== hash) pending.push({ kind, item, hash })
+      if (hashes.get(item.id) !== hash) pending.push({ kind, item, hash })
     }
   }
   return pending
