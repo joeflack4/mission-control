@@ -1,0 +1,120 @@
+# Tests web/ when it, or a file it shares with the main app, changes. On main it then
+# deploys, only when the repository variable WEB_DEPLOY is 'true' (see web/README.md).
+name: Web app
+
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'src/components/panels/claude-format.ts'
+      - 'src/lib/claude-*.ts'
+      - 'src/lib/models.ts'
+      - 'src/lib/provider-from-model.ts'
+      - 'src/lib/token-pricing.ts'
+      - 'src/lib/sync/**'
+      - '.github/workflows/web.yml'
+  push:
+    paths:
+      - 'web/**'
+      - 'src/components/panels/claude-format.ts'
+      - 'src/lib/claude-*.ts'
+      - 'src/lib/models.ts'
+      - 'src/lib/provider-from-model.ts'
+      - 'src/lib/token-pricing.ts'
+      - 'src/lib/sync/**'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Install
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Lint, types, tests, build
+        working-directory: web
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      # Compares with the main app's own totals, so it needs the main app's packages.
+      - name: Parity with the main app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir web api:parity
+      # The same container that Cloud Run runs, and nothing of it without a sign-in.
+      - name: Container
+        working-directory: web
+        run: |
+          set -euo pipefail
+          scripts/context.sh "$RUNNER_TEMP/context"
+          docker build -q -t web "$RUNNER_TEMP/context"
+          hash="$(node -e 'import("./src/password.ts").then(async m => process.stdout.write(await m.hashPassword(require("node:crypto").randomBytes(24).toString("base64url"))))')"
+          docker run -d --name web --network host --memory 512m -e PORT=8080 \
+            -e WEB_PASSWORD_HASH="$hash" -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e DATABASE_URL="$TEST_DATABASE_URL" web
+          for _ in $(seq 1 30); do curl -fsS localhost:8080/api/health && break || sleep 1; done
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          for path in / /cost /skills /claims /computers /logout /nothing; do
+            test "$(status "localhost:8080$path")" = 303
+          done
+          test "$(status localhost:8080/api/anything)" = 401
+          test "$(status -X POST localhost:8080/api/sync/updates -d '{}')" = 401
+          test "$(status -X POST localhost:8080/computers -d 'action=add&name=x')" = 303
+          test "$(status localhost:8080/login)" = 200
+          test "$(status localhost:8080/static/app.css)" = 200
+          test "$(docker exec web id -u)" != 0
+          docker stop web
+          test "$(docker inspect -f '{{.State.ExitCode}}' web)" = 0
+      - if: failure()
+        run: docker logs web || true
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.WEB_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: { group: web-deploy, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      # Keyless sign-in. These are GitHub secrets only because a public repo's logs are public.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Deploy
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          REGION: ${{ secrets.GCP_REGION }}
+          BUILDER_SA: ${{ secrets.GCP_BUILDER_SA }}
+          RUNTIME_SA: ${{ secrets.GCP_RUNTIME_SA }}
+          WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+          WEB_TZ: ${{ vars.WEB_TZ }}
+        run: |
+          # The service's address contains the project number, so hide that in the log too.
+          echo "::add-mask::$(cut -d/ -f2 <<<"$WIF_PROVIDER")"
+          web/scripts/deploy.sh
