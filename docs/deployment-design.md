@@ -1,6 +1,7 @@
 # Design: the web version
 
-**Status: nothing is online.** Joe decided the approach on 2026-12-21 and 22. What's still open is at the end.
+**Status: nothing is online.** Joe decided the approach on 2026-12-21 and 22. The web app is built and works on one machine
+([web/README.md](../web/README.md)). What's still open is at the end.
 
 ## In short
 
@@ -51,7 +52,7 @@ The last kind means that someone who breaks into the web app could give the agen
 | Sent | Never sent |
 |---|---|
 | Session ID and title, project name (the last folder name only) | Prompts, replies, file contents |
-| Model, status, times, number of sub-agents | Commands and their output |
+| Model, status, times, number of sub-agents, whether it waits for an answer or is unread | Commands and their output |
 | Token counts for each response, its ID, and what else its price depends on | Full paths, user names, environment variables |
 | Skill names and scheduled task names | Email address or account |
 | Claim results: kind, result, reason, time, link to GitHub | The agent's sentence |
@@ -73,6 +74,8 @@ It uses what Joe's other apps already use:
 | Secrets | Google Secret Manager | A few cents at most |
 
 **Why every 15 minutes:** Neon's [free plan](https://neon.com/pricing) has 100 compute hours a month for each project, and the database stays awake for 5 minutes after each use. At its smallest size, syncing every 5 minutes would keep it awake all the time and use about 180. Every 15 minutes uses about 60 to 70, less when the Mac sleeps.
+The app as built uses less: it keeps what it reads in memory, and a sync with nothing new is written down at most once an
+hour. Not measured on Neon.
 
 ## Sign-in
 
