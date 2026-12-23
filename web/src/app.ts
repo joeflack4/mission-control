@@ -68,6 +68,19 @@ export function createApp({ config, store, now = Date.now, log = console.error }
     }
   }
 
+  /** Everything that answers without a sign-in. A GET route answers HEAD too. */
+  const openRoutes = new Map<string, (req: IncomingMessage, res: ServerResponse) => unknown>([
+    ['GET /api/health', (_req, res) => sendJson(res, 200, { ok: true })],
+    ['GET /robots.txt', (_req, res) => send(res, 200, 'text/plain; charset=utf-8', 'User-agent: *\nDisallow: /\n')],
+    ['GET /static/app.css', (_req, res) => send(res, 200, 'text/css; charset=utf-8', STYLE)],
+    // Takes a computer key and nothing else.
+    ['POST /api/sync/updates', receive],
+    ['GET /login', (req, res) => (signedIn(req) ? redirect(res, '/') : sendHtml(res, 200, loginPage()))],
+    ['POST /login', (req, res) => (sameOrigin(req)
+      ? signIn(req, res)
+      : sendHtml(res, 403, errorPage('Refused', 'That request came from somewhere else.')))],
+  ])
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const target = req.url ?? '/'
     const split = target.indexOf('?')
@@ -75,18 +88,8 @@ export function createApp({ config, store, now = Date.now, log = console.error }
     const query = new URLSearchParams(split < 0 ? '' : target.slice(split + 1))
     const read = req.method === 'GET' || req.method === 'HEAD'
 
-    if (path === '/api/health' && read) return sendJson(res, 200, { ok: true })
-    if (path === '/robots.txt' && read) return send(res, 200, 'text/plain; charset=utf-8', 'User-agent: *\nDisallow: /\n')
-    if (path === '/static/app.css' && read) return send(res, 200, 'text/css; charset=utf-8', STYLE)
-    if (path === '/api/sync/updates' && req.method === 'POST') return receive(req, res)
-
-    if (path === '/login') {
-      if (read) return signedIn(req) ? redirect(res, '/') : sendHtml(res, 200, loginPage())
-      if (req.method === 'POST') {
-        if (!sameOrigin(req)) return sendHtml(res, 403, errorPage('Refused', 'That request came from somewhere else.'))
-        return signIn(req, res)
-      }
-    }
+    const open = openRoutes.get(`${read ? 'GET' : req.method} ${path}`)
+    if (open) return open(req, res)
 
     if (!signedIn(req)) {
       return path.startsWith('/api/') ? sendJson(res, 401, { error: 'Sign in first' }) : redirect(res, '/login')
