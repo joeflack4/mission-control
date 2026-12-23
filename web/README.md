@@ -87,7 +87,8 @@ Secret Manager. The service is called `mission-control-web`.
 
 Once:
 
-1. Turn on GitHub Actions for the repository ([#27](https://github.com/joeflack4/mission-control/issues/27)).
+1. Check that GitHub Actions is on for the repository ([#27](https://github.com/joeflack4/mission-control/issues/27)). It ran
+   this app's tests on its pull request.
 2. Create a Neon project of its own and copy its **pooled** connection string.
 3. Check that no service called `mission-control-web` exists in the Google project.
 4. Create the account the app runs as:
@@ -123,5 +124,6 @@ Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer
 - Skills joined under one name on a computer's dashboard are counted apart here: the names aren't sent.
 - The first page after the app wakes reads everything from the database. With a very large history that takes a few
   seconds and uses Neon's data transfer allowance.
-- A full computer is refused new items, and its dashboard says so. Nothing is deleted by itself.
+- A full computer is refused new items, and its dashboard says so. Nothing is deleted by itself, and the app has no button
+  for it: what a computer sent, a stolen key's included, is removed in Neon.
 - The per-computer rate limit starts again when the app restarts. The limit on wrong passwords doesn't.
