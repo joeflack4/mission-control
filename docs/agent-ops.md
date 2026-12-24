@@ -27,7 +27,7 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | 13 | **Count cost for each confirmed result** | Cost alone doesn't say what it bought | [#39](https://github.com/joeflack4/mission-control-center/issues/39) |
 | 14 | **Keep new code in separate files,** and take the original's security fixes first | Merges stay small and quick | In use; a regular check: [#38](https://github.com/joeflack4/mission-control-center/issues/38) |
 | 15 | **Automatic dispatch and the AI reviewer stay on** in the local copy | It runs only on its owner's computer. The web app can't start agents at all | Decided 2026-12-22: [#21](https://github.com/joeflack4/mission-control-center/issues/21) |
-| 16 | **Other apps with their own agents will send a short summary of each run,** without messages. They run elsewhere, not in this app | Enough for cost, failures and what waits for a person, with little private data | Planned, after the web app: [#62](https://github.com/joeflack4/mission-control-center/issues/62) |
+| 16 | **Other apps with their own agents may send a short summary of each run,** never messages or the agent's own words, only a fixed result such as "done". Full details stay in the app | Enough for cost, failures and what waits for a person. Free text can hold private details | Decided 2026-12-23, not built: [#62](https://github.com/joeflack4/mission-control-center/issues/62) |
 | 17 | **The fork is called Mission Control Center** | Joe's choice. Builderz Labs' license, notice and credit stay | Decided 2026-12-22: [#26](https://github.com/joeflack4/mission-control-center/issues/26) |
 
 ## What is needed next
@@ -43,7 +43,6 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 ## Still to decide
 
 - Whether computers may ever accept requests from the web app, and which: [#11](https://github.com/joeflack4/mission-control-center/issues/11)
-- Whether other apps may ever send full run details: [#62](https://github.com/joeflack4/mission-control-center/issues/62)
 
 ## Left out on purpose
 
