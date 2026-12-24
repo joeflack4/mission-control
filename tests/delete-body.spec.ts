@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { adminHeaders } from './helpers'
 
 /**
  * E2E tests for Issue #18 — DELETE handlers use request body
@@ -64,7 +65,7 @@ test.describe('DELETE Body Standardization (Issue #18)', () => {
 
   test('DELETE /api/auth/users rejects without body', async ({ request }) => {
     const res = await request.delete('/api/auth/users', {
-      headers: API_KEY_HEADER
+      headers: await adminHeaders()
     })
     const body = await res.json()
     expect(body.error).toContain('body required')

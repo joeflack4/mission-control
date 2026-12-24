@@ -4,6 +4,7 @@ import { createUser, getUserFromRequest , requireRole } from '@/lib/auth'
 import { getDatabase, logAuditEvent } from '@/lib/db'
 import { validateBody, accessRequestActionSchema } from '@/lib/validation'
 import { identitySecurityMutationLimiter } from '@/lib/rate-limit'
+import { denyKeys } from '@/lib/signed-in'
 
 function makeUsernameFromEmail(email: string): string {
   const base = email.split('@')[0].replace(/[^a-z0-9._-]/gi, '').toLowerCase() || 'user'
@@ -63,6 +64,8 @@ export async function POST(request: NextRequest) {
   if (!admin || admin.role !== 'admin') {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
   }
+  const keyDenied = denyKeys(admin)
+  if (keyDenied) return keyDenied
 
   const rateCheck = identitySecurityMutationLimiter(`${admin.tenant_id ?? 1}:${admin.workspace_id ?? 1}:${admin.id}:access-requests`)
   if (rateCheck) return rateCheck

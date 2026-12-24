@@ -4,6 +4,7 @@ import { getDatabase, logAuditEvent } from '@/lib/db'
 import { config } from '@/lib/config'
 import { mutationLimiter } from '@/lib/rate-limit'
 import { validateBody, updateSettingsSchema } from '@/lib/validation'
+import { denyKeys } from '@/lib/signed-in'
 
 interface SettingRow {
   key: string
@@ -56,6 +57,9 @@ const settingDefinitions: Record<string, { category: string; description: string
   'onboarding.completed_steps': { category: 'onboarding', description: 'JSON array of completed step IDs', default: '[]' },
   'onboarding.checklist_dismissed': { category: 'onboarding', description: 'Whether the onboarding checklist has been dismissed', default: 'false' },
 }
+
+/** These decide who may sign in: the stored hash of the global API key is one of them. */
+const isSignInSetting = (key: string) => key.startsWith('security.')
 
 /**
  * GET /api/settings - List all settings (grouped by category)
@@ -132,6 +136,9 @@ export async function PUT(request: NextRequest) {
   if ('error' in result) return result.error
   const body = result.data
 
+  const keyDenied = Object.keys(body.settings).some(isSignInSetting) ? denyKeys(auth.user) : null
+  if (keyDenied) return keyDenied
+
   const db = getDatabase()
   const upsert = db.prepare(`
     INSERT INTO settings (key, value, description, category, updated_by, updated_at)
@@ -193,6 +200,9 @@ export async function DELETE(request: NextRequest) {
   if (!key) {
     return NextResponse.json({ error: 'key parameter required' }, { status: 400 })
   }
+  // String() because the database would also take a key wrapped in an array.
+  const keyDenied = isSignInSetting(String(key)) ? denyKeys(auth.user) : null
+  if (keyDenied) return keyDenied
 
   const db = getDatabase()
   const existing = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined

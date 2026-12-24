@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import Database from 'better-sqlite3'
 import { createHash } from 'crypto'
 import { runMigrations } from '@/lib/migrations'
-import { requireRole } from '@/lib/auth'
+import { createSession, createUser, requireRole } from '@/lib/auth'
 import { GET, POST } from '@/app/api/tokens/rotate/route'
 
 /**
@@ -50,6 +50,12 @@ function makeRequest(headers: Record<string, string> = {}, method = 'GET'): Requ
   })
 }
 
+/** Rotating takes a signed-in admin; keys are refused. */
+function signedInAdmin(): Record<string, string> {
+  const user = createUser('demo-admin', 'made-up-password-1', 'Demo Admin', 'admin')
+  return { cookie: `mc-session=${createSession(user.id).token}` }
+}
+
 function getSetting(key: string): string | undefined {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined
   return row?.value
@@ -70,14 +76,14 @@ afterEach(() => {
 
 describe('POST /api/tokens/rotate (hash at rest)', () => {
   it('stores only the sha256 hash of the new key, never the plaintext', async () => {
-    const res = await POST(makeRequest({ 'x-api-key': 'bootstrap-env-key' }, 'POST') as any)
+    const res = await POST(makeRequest(signedInAdmin(), 'POST') as any)
     expect(res.status).toBe(200)
     const data = await res.json()
 
     // Response returns the plaintext key exactly once, same shape as before
     expect(data.key).toMatch(/^mc_[0-9a-f]{48}$/)
     expect(data.masked_key).toContain('****')
-    expect(data.rotated_by).toBe('api')
+    expect(data.rotated_by).toBe('demo-admin')
 
     // Only the hash is at rest; no plaintext row remains
     expect(getSetting('security.api_key_hash')).toBe(sha256Hex(data.key))
@@ -95,7 +101,7 @@ describe('POST /api/tokens/rotate (hash at rest)', () => {
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
     `).run()
 
-    const res = await POST(makeRequest({ 'x-api-key': 'mc_legacyplaintextkey123' }, 'POST') as any)
+    const res = await POST(makeRequest(signedInAdmin(), 'POST') as any)
     expect(res.status).toBe(200)
     const data = await res.json()
 
@@ -104,7 +110,7 @@ describe('POST /api/tokens/rotate (hash at rest)', () => {
   })
 
   it('the returned plaintext key authenticates as admin via the hash path', async () => {
-    const res = await POST(makeRequest({ 'x-api-key': 'bootstrap-env-key' }, 'POST') as any)
+    const res = await POST(makeRequest(signedInAdmin(), 'POST') as any)
     const data = await res.json()
 
     const auth = requireRole(makeRequest({ 'x-api-key': data.key }), 'admin')
@@ -115,7 +121,7 @@ describe('POST /api/tokens/rotate (hash at rest)', () => {
   })
 
   it('rejects wrong keys and the old env key once a DB hash is set', async () => {
-    const res = await POST(makeRequest({ 'x-api-key': 'bootstrap-env-key' }, 'POST') as any)
+    const res = await POST(makeRequest(signedInAdmin(), 'POST') as any)
     const data = await res.json()
     expect(data.key).toBeDefined()
 
@@ -137,7 +143,7 @@ describe('POST /api/tokens/rotate (hash at rest)', () => {
 
 describe('GET /api/tokens/rotate (metadata only)', () => {
   it('reports configured without exposing key material for DB-stored keys', async () => {
-    const rotateRes = await POST(makeRequest({ 'x-api-key': 'bootstrap-env-key' }, 'POST') as any)
+    const rotateRes = await POST(makeRequest(signedInAdmin(), 'POST') as any)
     const { key } = await rotateRes.json()
 
     const res = await GET(makeRequest({ 'x-api-key': key }) as any)
@@ -146,7 +152,7 @@ describe('GET /api/tokens/rotate (metadata only)', () => {
     expect(data.source).toBe('database')
     expect(data.configured).toBe(true)
     expect(data.masked_key).toBeNull()
-    expect(data.last_rotated_by).toBe('api')
+    expect(data.last_rotated_by).toBe('demo-admin')
   })
 
   it('still masks the env key when no DB key is stored', async () => {

@@ -327,17 +327,21 @@ Internet
 The global API key (`API_KEY` env var) grants full `admin` access. When agents use it, they can:
 - Create/delete other agents
 - Modify any task or project
-- Rotate the API key itself
 - Access all workspaces
 
 This violates least-privilege. A compromised agent session leaks admin access.
+
+The global key and agent keys are refused for these, which need a signed-in admin: creating, changing and deleting
+users, deciding access requests, rotating the global key, changing `security.*` settings, creating agent keys and
+creating OS users.
 
 ### Recommended: Agent-Scoped Keys
 
 Create per-agent keys with limited scopes:
 
 ```bash
-# Create a scoped key for agent "Aegis" (via CLI)
+# Create a scoped key for agent "Aegis" (via CLI, signed in as an admin)
+pnpm mc auth login --username YOUR_ADMIN --password YOUR_PASSWORD
 pnpm mc raw --method POST --path /api/agents/5/keys --body '{
   "name": "aegis-worker",
   "scopes": ["viewer", "agent:self", "agent:diagnostics", "tasks:write"],

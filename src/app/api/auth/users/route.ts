@@ -4,6 +4,7 @@ import { logAuditEvent } from '@/lib/db'
 import { validateBody, createUserSchema } from '@/lib/validation'
 import { identitySecurityMutationLimiter } from '@/lib/rate-limit'
 import { logger } from '@/lib/logger'
+import { denyKeys } from '@/lib/signed-in'
 
 /**
  * GET /api/auth/users - List all users (admin only)
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
   if (!currentUser || currentUser.role !== 'admin') {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
   }
+  const keyDenied = denyKeys(currentUser)
+  if (keyDenied) return keyDenied
 
   const rateCheck = identitySecurityMutationLimiter(`${currentUser.tenant_id ?? 1}:${currentUser.workspace_id ?? 1}:${currentUser.id}:users`)
   if (rateCheck) return rateCheck
@@ -84,6 +87,8 @@ export async function PUT(request: NextRequest) {
   if (!currentUser || currentUser.role !== 'admin') {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
   }
+  const keyDenied = denyKeys(currentUser)
+  if (keyDenied) return keyDenied
 
   const rateCheck = identitySecurityMutationLimiter(`${currentUser.tenant_id ?? 1}:${currentUser.workspace_id ?? 1}:${currentUser.id}:users`)
   if (rateCheck) return rateCheck
@@ -151,6 +156,9 @@ export async function DELETE(request: NextRequest) {
   if (!currentUser || currentUser.role !== 'admin') {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
   }
+  const keyDenied = denyKeys(currentUser)
+  if (keyDenied) return keyDenied
+
   const rateCheck = identitySecurityMutationLimiter(`${currentUser.tenant_id ?? 1}:${currentUser.workspace_id ?? 1}:${currentUser.id}:users`)
   if (rateCheck) return rateCheck
 

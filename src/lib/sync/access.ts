@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole, type User } from '@/lib/auth'
+import { denyKeys } from '@/lib/signed-in'
 import { denyUnscopedResourceForStrictWorkspace } from '@/lib/workspace-isolation'
 
 export function requireSync(request: NextRequest, role: 'viewer' | 'admin'): { user: User } | { denied: NextResponse } {
@@ -13,9 +14,7 @@ export function requireSync(request: NextRequest, role: 'viewer' | 'admin'): { u
   if ('error' in auth) return { denied: NextResponse.json({ error: auth.error }, { status: auth.status }) }
   const isolationDenied = denyUnscopedResourceForStrictWorkspace(auth.user, 'local_sessions', new URL(request.url).pathname)
   if (isolationDenied) return { denied: isolationDenied }
-  // A signed-in person has a positive ID; the global API key has 0 and agent keys are negative.
-  if (role === 'admin' && (auth.user.agent_name || auth.user.agent_id || !(auth.user.id > 0))) {
-    return { denied: NextResponse.json({ error: 'Sign in as an admin. API and agent keys cannot do this.' }, { status: 403 }) }
-  }
+  const keyDenied = role === 'admin' ? denyKeys(auth.user) : null
+  if (keyDenied) return { denied: keyDenied }
   return { user: auth.user }
 }

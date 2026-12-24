@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { API_KEY_HEADER, createTestAgent, deleteTestAgent } from './helpers'
+import { API_KEY_HEADER, adminHeaders, createTestAgent, deleteTestAgent } from './helpers'
 
 test.describe('Agent API keys', () => {
   const cleanup: number[] = []
@@ -16,7 +16,7 @@ test.describe('Agent API keys', () => {
     cleanup.push(primary.id, other.id)
 
     const createKeyRes = await request.post(`/api/agents/${primary.id}/keys`, {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: {
         name: 'diag-key',
         scopes: ['viewer', 'agent:self', 'agent:diagnostics'],
@@ -63,7 +63,7 @@ test.describe('Agent API keys', () => {
     cleanup.push(primary.id)
 
     const createKeyRes = await request.post(`/api/agents/${primary.id}/keys`, {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: {
         name: 'expired-key',
         scopes: ['viewer', 'agent:self'],

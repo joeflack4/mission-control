@@ -2121,6 +2121,7 @@
           "Auth"
         ],
         "summary": "Approve or reject access request",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "handleAccessRequest",
         "requestBody": {
           "required": true,
@@ -2443,6 +2444,7 @@
           "Auth"
         ],
         "summary": "Create user",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "createUser",
         "requestBody": {
           "required": true,
@@ -2523,6 +2525,7 @@
           "Auth"
         ],
         "summary": "Update user",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "updateUser",
         "requestBody": {
           "required": true,
@@ -2594,6 +2597,7 @@
           "Auth"
         ],
         "summary": "Delete user",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "deleteUser",
         "requestBody": {
           "required": true,
@@ -8310,6 +8314,7 @@
           "Admin"
         ],
         "summary": "Update settings",
+        "description": "Changing a security.* setting needs a signed-in admin. API keys and agent keys are refused for it.",
         "operationId": "updateSettings",
         "requestBody": {
           "required": true,
@@ -8350,6 +8355,7 @@
           "Admin"
         ],
         "summary": "Reset a setting to default",
+        "description": "Changing a security.* setting needs a signed-in admin. API keys and agent keys are refused for it.",
         "operationId": "resetSetting",
         "requestBody": {
           "required": true,
@@ -11351,6 +11357,7 @@
           "API"
         ],
         "summary": "Create agent API key",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "post_api_agents_id_keys",
         "responses": {
           "200": {
@@ -12106,6 +12113,7 @@
           "Admin"
         ],
         "summary": "Rotate API key",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "rotateApiKey",
         "responses": {
           "200": {
@@ -13534,6 +13542,7 @@
       "post": {
         "tags": ["Super Admin"],
         "summary": "Create OS user and register as tenant",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "createOsUser",
         "requestBody": {
           "required": true,
