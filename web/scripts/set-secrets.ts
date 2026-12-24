@@ -106,7 +106,7 @@ export async function setSecrets(args: string[], tools: Tools): Promise<number> 
   }
 }
 
-function askHidden(question: string): Promise<string> {
+export function askHidden(question: string): Promise<string> {
   const { stdin, stdout } = process
   stdout.write(question)
   if (stdin.isTTY) stdin.setRawMode(true)

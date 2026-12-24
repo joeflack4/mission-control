@@ -73,8 +73,11 @@ export interface TestApp {
   close: () => Promise<void>
 }
 
-export async function startApp(options: { maxRows?: number; maxBytes?: number; secret?: string; passwordHash?: string } = {}): Promise<TestApp> {
-  const database = await makeDatabase()
+export async function startApp(
+  options: { maxRows?: number; maxBytes?: number; secret?: string; passwordHash?: string; databaseUrl?: string } = {},
+): Promise<TestApp> {
+  // A database given by the caller, such as a restored one, is the caller's to drop.
+  const database = options.databaseUrl ? { url: options.databaseUrl, drop: async () => {} } : await makeDatabase()
   const clock = { offset: 0, now: () => Date.now() + clock.offset }
   const logs: string[] = []
   const queries: string[] = []

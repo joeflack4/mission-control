@@ -114,10 +114,51 @@ Once:
 
 Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer and give its key to the Mac's dashboard.
 
+## Backup
+
+The database holds session titles and short sentences about your work, so a backup is private. The Mac can send most of it
+again, but only while its transcripts exist, and what other computers sent can't be made again from the Mac.
+
+You need gcloud signed in, `pnpm install` done in `web/`, and `pg_dump` at least as new as the database's Postgres version
+(the script says if it isn't). It looks in the folder in `PG_BIN`, then in Postgres.app, then on the `PATH`.
+
+```bash
+node web/scripts/backup.ts --project PROJECT
+```
+
+This writes a file to `~/.mission-control-web-backups` (folder and files for you only), reads the file back, says how many
+rows of each table it holds and keeps the newest 14. `--dir` and `--keep` change that. The database address is read from
+Secret Manager and never shown. The file isn't encrypted by itself: FileVault on the Mac does that.
+
+To restore, create a new, empty database (in Neon), then:
+
+```bash
+node web/scripts/restore.ts ~/.mission-control-web-backups/mission-control-web-DATE.dump
+```
+
+It asks for the address of that database without showing it, and compares the row counts afterwards. It refuses a database
+that has data; `--replace` removes what the app's tables there hold. A failed restore changes nothing. Restore only files
+that the backup script made.
+
+Then do all of this, or something will be missing:
+
+1. Point the app at the database: `node web/scripts/set-secrets.ts --project PROJECT`, then run the "Web app" workflow on
+   `main`. This also signs out every browser. The password stays the same. If you restored into the database the app already
+   uses, only deploy, so that it reads the database again.
+2. On the web Computers page, choose **New key** for **every** computer (not "Add"), paste the key into that computer's
+   dashboard, Save and Sync now. A computer remembers what it has sent and won't send it again; saving a new key makes it
+   start over. What is already there isn't added twice.
+3. Add again any computer you added after the backup was made, then turn sync on there.
+4. Cancel again any key you cancelled after the backup was made. A restored database has the keys as they were then: the
+   same keys work, keys cancelled before the backup stay cancelled, and later cancellations are forgotten.
+
+What can't come back: anything other computers sent after the backup whose transcripts are gone, and the same for the Mac.
+
 ## What isn't tested
 
 - `set-secrets.ts --new-password` and `--new-session-secret`. The first setup worked for real.
 - One sending computer at a time on a real dashboard, on a Mac. A second one only with made-up updates and the sender's tests.
+- Backup and restore against Neon itself and the real Secret Manager. Both were run on local databases with made-up data.
 - A real phone. The pages were checked in Chrome at 390 and 1440 pixels wide.
 
 ## Limits worth knowing
