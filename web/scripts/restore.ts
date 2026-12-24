@@ -126,8 +126,12 @@ export async function restore(args: string[], tools: Tools): Promise<number> {
       '--dbname=postgresql://', '--no-owner', '--no-privileges', '--single-transaction', '--exit-on-error',
       ...(hasTables ? ['--clean', '--if-exists'] : []), file,
     ])
+    if (done.status === null) {
+      throw new Stop('pg_restore was stopped. It changes everything or nothing, and it may just have finished. Run the ' +
+        'restore again: if the database now has data, the old computer keys work in it until you do.')
+    }
     if (done.status !== 0) {
-      throw new Stop(`pg_restore failed (exit ${done.status ?? 'stopped'}). The database was not changed. ` +
+      throw new Stop(`pg_restore failed (exit ${done.status}). The database should be as it was. ` +
         'One cause is a database of an older Postgres version than the one backed up.')
     }
     const cancelled = await cancelKeys(tools, target)

@@ -204,13 +204,30 @@ describe('backup', () => {
     expect(backups()).toEqual([named(1), named(2), named(3), named(4)])
   })
 
-  it('says the backup was made when an older one cannot be removed', async () => {
-    mkdirSync(join(folder, 'backups', named(1)), { recursive: true, mode: 0o700 })
-    chmodSync(join(folder, 'backups'), 0o700)
+  it('removes nothing when an older one cannot be read just then', async () => {
+    expect((await backUp(sourceUrl, 1)).status).toBe(0)
+    writeFileSync(join(folder, 'backups', named(1)), 'made by a newer pg_dump')
     const { status, said } = await backUp(sourceUrl, 2)
+    expect(status).toBe(0)
+    expect(said).toContain(`${named(1)} couldn't be read, so no older backup was removed`)
+    expect(backups()).toEqual([named(1), named(2)])
+  })
+
+  it('says the backup was made when an older one cannot be removed', async () => {
+    expect((await backUp(sourceUrl, 1)).status).toBe(0)
+    const dir = join(folder, 'backups')
+    const made = fake(sourceUrl)
+    const run = made.tools.run
+    // From the moment the older one is read, nothing in the folder can be removed.
+    made.tools.run = (command, args, options) => {
+      if (args.includes(join(dir, named(1)))) chmodSync(dir, 0o500)
+      return run(command, args, options)
+    }
+    const status = await backup([...PROJECT, '--dir', dir, '--keep', '1'], made.tools, () => new Date(Date.UTC(2026, 0, 2)))
+    chmodSync(dir, 0o700)
     expect(status).toBe(1)
-    expect(said).toContain('The backup was made (')
-    expect(said).not.toContain('No backup was made')
+    expect(made.printed.join()).toContain('The backup was made (')
+    expect(made.printed.join()).not.toContain('No backup was made')
     expect(backups()).toEqual([named(1), named(2)])
   })
 
@@ -483,9 +500,23 @@ describe('restore', () => {
     await sql(target, 'CREATE VIEW sessions AS SELECT 1 AS id')
     const made = fake(target)
     expect(await restore([file], made.tools)).toBe(1)
-    expect(made.printed.join()).toContain('The database was not changed')
+    expect(made.printed.join()).toContain('The database should be as it was')
     expect(await sql(target, "SELECT tablename FROM pg_tables WHERE schemaname = 'public'")).toEqual([])
     expectNoSecrets(made.shown(), target)
+  })
+
+  it('does not promise that nothing changed when pg_restore was stopped', async () => {
+    const target = await emptyDatabase()
+    const made = fake(target)
+    const run = made.tools.run
+    // Stopped after it had finished its work.
+    made.tools.run = async (command, args, options) => {
+      const done = await run(command, args, options)
+      return args.includes('--single-transaction') ? { ...done, status: null } : done
+    }
+    expect(await restore([file], made.tools)).toBe(1)
+    expect(made.printed.join()).toContain('it may just have finished')
+    expect(made.printed.join()).not.toContain('should be as it was')
   })
 
   it('refuses a broken file before it asks for a database', async () => {

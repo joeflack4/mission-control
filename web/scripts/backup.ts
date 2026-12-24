@@ -6,8 +6,9 @@
  *
  * It reads the database's address from Secret Manager without showing it (see pg.ts for
  * how it reaches pg_dump). The file holds session titles and sentences about your work,
- * so the folder and the files are for you only, and the folder can't be one that is
- * copied to a cloud drive or a code repository.
+ * so the folder and the files are for you only. A folder in a code repository, in iCloud
+ * Drive or in ~/Library/CloudStorage is refused. It can't tell whether another folder is
+ * copied to a cloud, such as Documents.
  *
  *   --dir FOLDER   where to keep backups (default ~/.mission-control-web-backups)
  *   --keep N       how many of the newest to keep (default 14)
@@ -96,9 +97,13 @@ async function prune(tools: Tools, dir: string, keep: number, made: string, coun
   if (old.length === 0) return
   // The one before, and each one about to go: so the warning holds on later runs too.
   for (const name of new Set([others[others.length - 1], ...old])) {
-    // A file that can't be read is no loss.
+    // It may still be a good one: this run was stopped, or pg_restore is older than the pg_dump that made it.
     const before = await countFile(tools, join(dir, name)).catch(() => null)
-    if (before && sentRows(counts) < sentRows(before) / 2) {
+    if (!before) {
+      tools.print(`${name} couldn't be read, so no older backup was removed. If it is broken, remove it yourself.`)
+      return
+    }
+    if (sentRows(counts) < sentRows(before) / 2) {
       tools.print(`It holds far fewer rows than ${name}, so no older backup was removed. ` +
         'If that is as it should be, remove the older ones yourself.')
       return
