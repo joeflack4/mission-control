@@ -2534,6 +2534,7 @@
     "issuesForAgents": "エージェントだけでできる Issue",
     "noIssues": "なし。",
     "workingNow": "実行中 ({count})",
+    "open": "開く",
     "noProject": "プロジェクトなし"
   }
 }

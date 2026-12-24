@@ -2534,6 +2534,7 @@
     "issuesForAgents": "Issues que os agentes podem fazer sozinhos",
     "noIssues": "Nenhuma.",
     "workingNow": "Trabalhando agora ({count})",
+    "open": "Abrir",
     "noProject": "Sem projeto"
   }
 }

@@ -48,6 +48,10 @@ export function isPlainLink(value: string): boolean {
   }
 }
 
+/** `#12` for a GitHub issue or pull request, else null. The address already names the repo. */
+export const issueNumber = (value: string): string | null =>
+  /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:issues|pull)\/(\d{1,9})(?:[/#]|$)/.exec(value)?.[1].replace(/^/, '#') ?? null
+
 const CONTROL = /[\u0000-\u001f\u007f]/
 const text = (max: number) => z.string().min(1).max(max).refine(v => !CONTROL.test(v), 'control characters')
 /** A short name: a model, skill or task. Never a path. */
@@ -108,8 +112,7 @@ const claim = z.strictObject({
 
 const link = text(MAX_LINK).refine(isPlainLink, 'not a plain https link').nullable()
 const issues = z.array(z.strictObject({
-  /** Like `owner/repo#12`. */
-  ref: text(MAX_NAME),
+  ref: z.string().regex(/^#\d{1,9}$/),
   title: text(MAX_TITLE),
   link,
   priority: text(30).nullable(),

@@ -2534,6 +2534,7 @@
     "issuesForAgents": "代理可自行完成的 issue",
     "noIssues": "無。",
     "workingNow": "正在工作 ({count})",
+    "open": "開啟",
     "noProject": "無專案"
   }
 }

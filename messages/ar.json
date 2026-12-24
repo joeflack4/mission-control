@@ -2534,6 +2534,7 @@
     "issuesForAgents": "مهام يمكن للوكلاء إنجازها وحدهم",
     "noIssues": "لا يوجد.",
     "workingNow": "يعمل الآن ({count})",
+    "open": "فتح",
     "noProject": "بلا مشروع"
   }
 }

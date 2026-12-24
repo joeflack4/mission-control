@@ -35,7 +35,7 @@ describe('text from a computer', () => {
       claims: [claim('c1', { reason: evil.slice(0, 40), evidenceUrl: 'https://github.com/a/b#"><script>' })],
       projects: projectNeeds({ working: [{ title: evil, machine: '<i>model</i>' }] }, {
         name: evil, link: 'https://github.com/a/b#"><script>', needs: [{ title: evil, detail: evil, link: null }],
-        issuesForYou: [{ ref: evil, title: evil, link: null, priority: '<b>proj' }],
+        issuesForYou: [{ ref: '#1', title: evil, link: null, priority: '<b>proj' }],
       }),
     }))
     expect([first.status, second.status]).toEqual([200, 200])
@@ -57,8 +57,8 @@ describe('the Projects page', () => {
     const html = await page('/projects')
     const shown = text(html)
     expect(shown).toContain('1 thing needs you, 2 agents working now')
-    expect(shown).toMatch(/Needs you Choose a map provider The agent suggests A\./)
-    expect(shown).toMatch(/Issues that need you Pick a map provider #14 · high Issues agents can do on their own Cache tide charts #17/)
+    expect(shown).toMatch(/Needs you Choose a map provider #14 The agent suggests A\./)
+    expect(shown).toMatch(/Issues that need you #14 Pick a map provider high Issues agents can do on their own #17 Cache tide charts/)
     expect(shown).toContain('Working now (1) Tide chart cache laptop')
     expect(shown).toContain('No project Working now (1) Reading list laptop')
     expect(shown).toContain('2 agents have said something new')
