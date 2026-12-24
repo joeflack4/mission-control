@@ -26,7 +26,7 @@ import { useWebSocket } from '@/lib/websocket'
 import { useServerEvents } from '@/lib/use-server-events'
 import { completeNavigationTiming } from '@/lib/navigation-metrics'
 import { panelHref, useNavigateToPanel } from '@/lib/navigation'
-import { clearOnboardingDismissedThisSession, clearOnboardingReplayFromStart, getOnboardingSessionDecision, markOnboardingReplayFromStart, readOnboardingDismissedThisSession } from '@/lib/onboarding-session'
+import { clearOnboardingDismissedThisSession, clearOnboardingReplayFromStart, getOnboardingSessionDecision, isOpenedFromLink, markOnboardingReplayFromStart, readOnboardingDismissedThisSession } from '@/lib/onboarding-session'
 import { Button } from '@/components/ui/button'
 import { useMissionControl, type CurrentUser } from '@/store'
 import { apiFetch, ApiError } from '@/lib/api-client'
@@ -393,6 +393,7 @@ export default function Home() {
           completed: data?.completed === true,
           skipped: data?.skipped === true,
           dismissedThisSession: readOnboardingDismissedThisSession(),
+          openedFromLink: isOpenedFromLink(window.location, document.referrer),
         })
 
         if (decision.shouldOpen) {

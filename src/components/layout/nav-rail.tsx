@@ -1,10 +1,11 @@
 'use client'
 
 import Image from 'next/image'
-import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { useState, useEffect, type MouseEvent } from 'react'
 import { useTranslations } from 'next-intl'
 import { useMissionControl } from '@/store'
-import { useNavigateToPanel, usePrefetchPanel } from '@/lib/navigation'
+import { panelHref, useNavigateToPanel, usePrefetchPanel } from '@/lib/navigation'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { APP_VERSION } from '@/lib/version'
@@ -138,6 +139,23 @@ const gatewayOnlyPanels = new Set([
   ...getPluginNavItems().filter(pi => pi.gatewayOnly).map(pi => pi.id),
 ])
 const adminOnlyPanels = new Set<string>([])
+
+/**
+ * Props for a link that opens a panel. A plain left click is handled in the app; any other
+ * click is left to the browser, so "Open in new tab" and cmd/ctrl/middle click work.
+ * Prefetching stays with the hover and focus handlers.
+ */
+function panelLinkProps(panel: string, onPlainClick: () => void) {
+  return {
+    href: panelHref(panel),
+    prefetch: false,
+    onClick: (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      onPlainClick()
+    },
+  }
+}
 
 export function NavRail() {
   const { activeTab, connection, dashboardMode, currentUser, activeTenant, tenants, osUsers, setActiveTenant, fetchTenants, fetchOsUsers, activeProject, projects, setActiveProject, fetchProjects, sidebarExpanded, collapsedGroups, toggleSidebar, toggleGroup, defaultOrgName, interfaceMode, setInterfaceMode } = useMissionControl()
@@ -353,6 +371,7 @@ export function NavRail() {
                           <NavButton
                             key={item.id}
                             item={item}
+                            panel={item.children[0].id}
                             active={childActive}
                             expanded={false}
                             onClick={() => navigateToPanel(item.children![0].id)}
@@ -364,8 +383,8 @@ export function NavRail() {
                         <div key={item.id}>
                           <div className="flex items-center w-full">
                             <Button
+                              asChild
                               variant="ghost"
-                              onClick={() => { navigateToPanel(item.id); if (!isParentExpanded) toggleParent(item.id) }}
                               onMouseEnter={() => { prefetchPanel(item.id); item.children?.forEach(child => prefetchPanel(child.id)) }}
                               onFocus={() => item.children?.forEach(child => prefetchPanel(child.id))}
                               className={`flex-1 flex items-center gap-2 px-2 py-1.5 h-auto rounded-lg rounded-r-none text-left justify-start relative ${
@@ -376,11 +395,16 @@ export function NavRail() {
                                     : ''
                               }`}
                             >
-                              {activeTab === item.id && (
-                                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 bg-primary rounded-r-full" />
-                              )}
-                              <div className="w-5 h-5 shrink-0">{item.icon}</div>
-                              <span className="text-sm truncate flex-1">{item.label}</span>
+                              <Link
+                                {...panelLinkProps(item.id, () => { navigateToPanel(item.id); if (!isParentExpanded) toggleParent(item.id) })}
+                                aria-current={activeTab === item.id ? 'page' : undefined}
+                              >
+                                {activeTab === item.id && (
+                                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 bg-primary rounded-r-full" />
+                                )}
+                                <div className="w-5 h-5 shrink-0">{item.icon}</div>
+                                <span className="text-sm truncate flex-1">{item.label}</span>
+                              </Link>
                             </Button>
                             <button
                               onClick={(e) => { e.stopPropagation(); toggleParent(item.id) }}
@@ -514,8 +538,9 @@ export function NavRail() {
   )
 }
 
-function NavButton({ item, active, expanded, onClick, onPrefetch, nested }: {
+function NavButton({ item, panel = item.id, active, expanded, onClick, onPrefetch, nested }: {
   item: NavItem
+  panel?: string // where it goes, when that isn't the item itself
   active: boolean
   expanded: boolean
   onClick: () => void
@@ -525,8 +550,8 @@ function NavButton({ item, active, expanded, onClick, onPrefetch, nested }: {
   if (expanded) {
     return (
       <Button
+        asChild
         variant="ghost"
-        onClick={onClick}
         onMouseEnter={onPrefetch}
         onFocus={onPrefetch}
         aria-current={active ? 'page' : undefined}
@@ -538,20 +563,22 @@ function NavButton({ item, active, expanded, onClick, onPrefetch, nested }: {
             : ''
         }`}
       >
-        {active && (
-          <span className="absolute left-0 w-0.5 h-5 bg-void-cyan rounded-r glow-cyan" />
-        )}
-        <div className={`shrink-0 ${nested ? 'w-4 h-4' : 'w-5 h-5'}`}>{item.icon}</div>
-        <span className={`truncate ${nested ? 'text-xs' : 'text-sm'}`}>{item.label}</span>
+        <Link {...panelLinkProps(panel, onClick)}>
+          {active && (
+            <span className="absolute left-0 w-0.5 h-5 bg-void-cyan rounded-r glow-cyan" />
+          )}
+          <div className={`shrink-0 ${nested ? 'w-4 h-4' : 'w-5 h-5'}`}>{item.icon}</div>
+          <span className={`truncate ${nested ? 'text-xs' : 'text-sm'}`}>{item.label}</span>
+        </Link>
       </Button>
     )
   }
 
   return (
     <Button
+      asChild
       variant="ghost"
       size="icon-lg"
-      onClick={onClick}
       onMouseEnter={onPrefetch}
       onFocus={onPrefetch}
       title={item.label}
@@ -562,15 +589,17 @@ function NavButton({ item, active, expanded, onClick, onPrefetch, nested }: {
           : ''
       }`}
     >
-      <div className="w-5 h-5">{item.icon}</div>
-      {/* Tooltip */}
-      <span className="absolute left-full ml-2 px-2 py-1 text-xs font-medium bg-popover text-popover-foreground border border-border rounded-md opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">
-        {item.label}
-      </span>
-      {/* Active indicator */}
-      {active && (
-        <span className="absolute left-0 w-0.5 h-5 bg-primary rounded-r" />
-      )}
+      <Link {...panelLinkProps(panel, onClick)}>
+        <div className="w-5 h-5">{item.icon}</div>
+        {/* Tooltip */}
+        <span className="absolute left-full ml-2 px-2 py-1 text-xs font-medium bg-popover text-popover-foreground border border-border rounded-md opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">
+          {item.label}
+        </span>
+        {/* Active indicator */}
+        {active && (
+          <span className="absolute left-0 w-0.5 h-5 bg-primary rounded-r" />
+        )}
+      </Link>
     </Button>
   )
 }
@@ -594,16 +623,21 @@ function MobileBottomBar({ activeTab, navigateToPanel, groups, items }: {
           {priorityItems.map((item) => (
             <Button
               key={item.id}
+              asChild
               variant="ghost"
-              onClick={() => navigateToPanel(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 px-2 py-2 rounded-lg min-w-[48px] min-h-[48px] h-auto ${
                 activeTab === item.id
                   ? 'text-primary hover:text-primary'
                   : ''
               }`}
             >
-              <div className="w-5 h-5">{item.icon}</div>
-              <span className="text-[10px] font-medium truncate">{item.label}</span>
+              <Link
+                {...panelLinkProps(item.id, () => navigateToPanel(item.id))}
+                aria-current={activeTab === item.id ? 'page' : undefined}
+              >
+                <div className="w-5 h-5">{item.icon}</div>
+                <span className="text-[10px] font-medium truncate">{item.label}</span>
+              </Link>
             </Button>
           ))}
           {/* More button */}
@@ -709,19 +743,21 @@ function MobileBottomSheet({ open, onClose, activeTab, navigateToPanel, groups }
                 {group.items.flatMap(item => item.children ? (item.ownPage ? [item, ...item.children] : item.children) : [item]).map((item) => (
                   <Button
                     key={item.id}
+                    asChild
                     variant="ghost"
-                    onClick={() => {
-                      navigateToPanel(item.id)
-                      handleClose()
-                    }}
                     className={`flex items-center gap-2.5 px-3 min-h-[48px] h-auto rounded-lg justify-start ${
                       activeTab === item.id
                         ? 'bg-primary/15 text-primary hover:bg-primary/20'
                         : 'text-foreground'
                     }`}
                   >
-                    <div className="w-5 h-5 shrink-0">{item.icon}</div>
-                    <span className="text-xs font-medium truncate">{item.label}</span>
+                    <Link
+                      {...panelLinkProps(item.id, () => { navigateToPanel(item.id); handleClose() })}
+                      aria-current={activeTab === item.id ? 'page' : undefined}
+                    >
+                      <div className="w-5 h-5 shrink-0">{item.icon}</div>
+                      <span className="text-xs font-medium truncate">{item.label}</span>
+                    </Link>
                   </Button>
                 ))}
               </div>
@@ -1007,25 +1043,29 @@ function ContextSwitcher({ currentUser, isAdmin, isLocal, isConnected, tenants, 
             <div className="mx-2 border-t border-border my-1" />
             <div className="px-1 py-0.5">
               <Button
+                asChild
                 variant="ghost"
-                onClick={() => { navigateToPanel('settings'); setOpen(false) }}
                 className="w-full flex items-center gap-2 px-2 py-1.5 h-auto rounded-md text-xs justify-start"
               >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60">
-                  <circle cx="8" cy="8" r="3" />
-                  <path d="M8 1v2M8 13v2M1 8h2M13 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M13.1 2.9l-1.4 1.4M4.3 11.7l-1.4 1.4" />
-                </svg>
-                {tn('settings')}
+                <Link {...panelLinkProps('settings', () => { navigateToPanel('settings'); setOpen(false) })}>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60">
+                    <circle cx="8" cy="8" r="3" />
+                    <path d="M8 1v2M8 13v2M1 8h2M13 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M13.1 2.9l-1.4 1.4M4.3 11.7l-1.4 1.4" />
+                  </svg>
+                  {tn('settings')}
+                </Link>
               </Button>
               <Button
+                asChild
                 variant="ghost"
-                onClick={() => { navigateToPanel('activity'); setOpen(false) }}
                 className="w-full flex items-center gap-2 px-2 py-1.5 h-auto rounded-md text-xs justify-start"
               >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60">
-                  <path d="M14 8H11L9.5 13L6.5 3L5 8H2" />
-                </svg>
-                {tn('activity')}
+                <Link {...panelLinkProps('activity', () => { navigateToPanel('activity'); setOpen(false) })}>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60">
+                    <path d="M14 8H11L9.5 13L6.5 3L5 8H2" />
+                  </svg>
+                  {tn('activity')}
+                </Link>
               </Button>
 
               {/* Logout */}

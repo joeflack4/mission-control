@@ -7,6 +7,18 @@ export interface OnboardingSessionDecisionParams {
   completed: boolean
   skipped: boolean
   dismissedThisSession: boolean
+  /** The tab was opened to see a panel, so a finished wizard mustn't cover it. */
+  openedFromLink?: boolean
+}
+
+/**
+ * Whether this page was opened to see a particular panel: its address names one, or it was
+ * opened from inside the app (a sidebar item in a new tab). Signing in doesn't count.
+ */
+export function isOpenedFromLink(location: { pathname: string; origin: string }, referrer: string): boolean {
+  if (location.pathname !== '/') return true
+  if (!referrer.startsWith(`${location.origin}/`)) return false
+  return new URL(referrer).pathname !== '/login'
 }
 
 export interface OnboardingSessionDecision {
@@ -25,7 +37,7 @@ export function getOnboardingSessionDecision(
     return { shouldOpen: true, replayFromStart: false }
   }
 
-  if (params.completed || params.skipped) {
+  if ((params.completed || params.skipped) && !params.openedFromLink) {
     return { shouldOpen: true, replayFromStart: true }
   }
 
