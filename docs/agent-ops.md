@@ -31,6 +31,7 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | 17 | **The fork is called Mission Control Center** | Joe's choice. Builderz Labs' license, notice and credit stay | Decided 2026-12-22: [#26](https://github.com/joeflack4/mission-control-center/issues/26) |
 | 18 | **Agent Tasks may send short sentences on what each project needs,** written by Claude from the conversations. An exception to 11 | The owner wants to see it on a phone, and the web app is behind their own sign-in | In use since 2026-12-24: [#68](https://github.com/joeflack4/mission-control-center/issues/68) |
 | 19 | **The Agent Tasks list is refreshed by hand,** never by itself. Claude updates it without any tools, so text from a session can't make it act | A refresh uses the Claude plan. A schedule may come later | In use since 2026-12-24 |
+| 20 | **An agent can't change the checks on its own work.** Agent keys can't add, run or remove a task's checks, or delete a task that has them. Only a signed-in person removes one, and only a signed-in admin adds a file check | The checks are there to test the agent, and a file check says whether a path exists on the computer | [#17](https://github.com/joeflack4/mission-control-center/issues/17) |
 
 ## What is needed next
 
