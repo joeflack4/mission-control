@@ -2568,5 +2568,48 @@
     "running": "Работал при последнем обновлении",
     "notRunning": "Не работал при последнем обновлении",
     "history": "Прежняя работа"
+  },
+  "taskChecks": {
+    "title": "Проверки",
+    "note": "Задача не будет выполнена, пока не подтверждены все её проверки. Отзыв Aegis — отдельно.",
+    "none": "Проверок нет.",
+    "badge": "Проверки: {confirmed} из {total}",
+    "refused": "Не переведено в «Готово»: подтверждено проверок {confirmed} из {total}.",
+    "checkNow": "Проверить сейчас",
+    "checking": "Проверка...",
+    "add": "Добавить проверку",
+    "remove": "Удалить",
+    "earlier": "Прошлые результаты",
+    "loadFailed": "Не удалось загрузить проверки.",
+    "saveFailed": "Не получилось. Попробуйте ещё раз.",
+    "result": {
+      "confirmed": "Подтверждено",
+      "contradicted": "Опровергнуто",
+      "unchecked": "Не удалось проверить",
+      "waiting": "Не проверено"
+    },
+    "kind": {
+      "pr_merged": "Pull request влит",
+      "issue_closed": "Issue закрыт",
+      "checks_passed": "Проверки pull request пройдены",
+      "page_loads": "Веб-страница открывается",
+      "file_exists": "Файл существует"
+    },
+    "label": {
+      "pr_merged": "Pull request {target} влит",
+      "issue_closed": "Issue {target} закрыт",
+      "checks_passed": "Проверки pull request {target} пройдены",
+      "page_loads": "{url} открывается",
+      "page_text": "{url} открывается и содержит «{text}»",
+      "file_exists": "Файл {path} существует"
+    },
+    "field": {
+      "kind": "Вид проверки",
+      "repo": "Репозиторий (owner/name)",
+      "number": "Номер",
+      "url": "Адрес (https)",
+      "text": "Текст на странице (необязательно)",
+      "path": "Полный путь к файлу"
+    }
   }
 }

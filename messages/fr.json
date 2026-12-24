@@ -2568,5 +2568,48 @@
     "running": "Au travail à la dernière actualisation",
     "notRunning": "Pas au travail à la dernière actualisation",
     "history": "Travail précédent"
+  },
+  "taskChecks": {
+    "title": "Vérifications",
+    "note": "La tâche n'est terminée que lorsque toutes ses vérifications sont confirmées. L'avis d'Aegis est séparé.",
+    "none": "Aucune vérification.",
+    "badge": "{confirmed} vérifications sur {total}",
+    "refused": "Non passée à terminée : {confirmed} vérifications sur {total} sont confirmées.",
+    "checkNow": "Vérifier maintenant",
+    "checking": "Vérification...",
+    "add": "Ajouter une vérification",
+    "remove": "Retirer",
+    "earlier": "Résultats précédents",
+    "loadFailed": "Impossible de charger les vérifications.",
+    "saveFailed": "Cela n'a pas fonctionné. Réessayez.",
+    "result": {
+      "confirmed": "Confirmé",
+      "contradicted": "Contredit",
+      "unchecked": "Impossible à vérifier",
+      "waiting": "Non vérifié"
+    },
+    "kind": {
+      "pr_merged": "Une pull request est fusionnée",
+      "issue_closed": "Un ticket est fermé",
+      "checks_passed": "Les contrôles d'une pull request ont réussi",
+      "page_loads": "Une page web se charge",
+      "file_exists": "Un fichier existe"
+    },
+    "label": {
+      "pr_merged": "La pull request {target} est fusionnée",
+      "issue_closed": "Le ticket {target} est fermé",
+      "checks_passed": "Contrôles réussis sur la pull request {target}",
+      "page_loads": "{url} se charge",
+      "page_text": "{url} se charge et contient \"{text}\"",
+      "file_exists": "Le fichier {path} existe"
+    },
+    "field": {
+      "kind": "Type de vérification",
+      "repo": "Dépôt (owner/name)",
+      "number": "Numéro",
+      "url": "Adresse (https)",
+      "text": "Texte présent sur la page (facultatif)",
+      "path": "Chemin complet du fichier"
+    }
   }
 }

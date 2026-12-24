@@ -2568,5 +2568,48 @@
     "running": "마지막 새로 고침 때 작업 중",
     "notRunning": "마지막 새로 고침 때 작업하지 않음",
     "history": "이전 작업"
+  },
+  "taskChecks": {
+    "title": "검사",
+    "note": "모든 검사가 확인되어야 작업이 완료됩니다. Aegis 검토는 별개입니다.",
+    "none": "검사가 없습니다.",
+    "badge": "검사 {total}개 중 {confirmed}개",
+    "refused": "완료로 옮기지 않았습니다: 검사 {total}개 중 {confirmed}개가 확인되었습니다.",
+    "checkNow": "지금 확인",
+    "checking": "확인 중...",
+    "add": "검사 추가",
+    "remove": "삭제",
+    "earlier": "이전 결과",
+    "loadFailed": "검사를 불러오지 못했습니다.",
+    "saveFailed": "실패했습니다. 다시 시도하세요.",
+    "result": {
+      "confirmed": "확인됨",
+      "contradicted": "사실과 다름",
+      "unchecked": "확인할 수 없음",
+      "waiting": "미확인"
+    },
+    "kind": {
+      "pr_merged": "풀 리퀘스트가 병합됨",
+      "issue_closed": "이슈가 닫힘",
+      "checks_passed": "풀 리퀘스트의 검사가 통과됨",
+      "page_loads": "웹 페이지가 열림",
+      "file_exists": "파일이 있음"
+    },
+    "label": {
+      "pr_merged": "풀 리퀘스트 {target} 병합됨",
+      "issue_closed": "이슈 {target} 닫힘",
+      "checks_passed": "풀 리퀘스트 {target}의 검사 통과",
+      "page_loads": "{url} 열림",
+      "page_text": "{url} 열리고 \"{text}\" 포함",
+      "file_exists": "파일 {path} 있음"
+    },
+    "field": {
+      "kind": "검사 종류",
+      "repo": "저장소 (owner/name)",
+      "number": "번호",
+      "url": "주소 (https)",
+      "text": "페이지에 있는 텍스트 (선택)",
+      "path": "전체 파일 경로"
+    }
   }
 }

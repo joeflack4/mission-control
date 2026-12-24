@@ -2568,5 +2568,48 @@
     "running": "كان يعمل عند آخر تحديث",
     "notRunning": "لم يكن يعمل عند آخر تحديث",
     "history": "أعمال سابقة"
+  },
+  "taskChecks": {
+    "title": "الفحوصات",
+    "note": "لا تكتمل المهمة حتى تتأكد كل فحوصاتها. مراجعة Aegis منفصلة.",
+    "none": "لا توجد فحوصات.",
+    "badge": "الفحوصات: {confirmed} من {total}",
+    "refused": "لم تُنقل إلى مكتملة: تأكد {confirmed} من {total} فحوصات.",
+    "checkNow": "افحص الآن",
+    "checking": "جارٍ الفحص...",
+    "add": "أضف فحصًا",
+    "remove": "إزالة",
+    "earlier": "النتائج السابقة",
+    "loadFailed": "تعذر تحميل الفحوصات.",
+    "saveFailed": "لم ينجح ذلك. حاول مرة أخرى.",
+    "result": {
+      "confirmed": "مؤكد",
+      "contradicted": "غير صحيح",
+      "unchecked": "تعذر الفحص",
+      "waiting": "لم يُفحص"
+    },
+    "kind": {
+      "pr_merged": "طلب سحب مدمج",
+      "issue_closed": "مشكلة مغلقة",
+      "checks_passed": "نجحت فحوصات طلب سحب",
+      "page_loads": "صفحة ويب تُفتح",
+      "file_exists": "ملف موجود"
+    },
+    "label": {
+      "pr_merged": "طلب السحب {target} مدمج",
+      "issue_closed": "المشكلة {target} مغلقة",
+      "checks_passed": "نجحت فحوصات طلب السحب {target}",
+      "page_loads": "{url} تُفتح",
+      "page_text": "{url} تُفتح وتحتوي على \"{text}\"",
+      "file_exists": "الملف {path} موجود"
+    },
+    "field": {
+      "kind": "نوع الفحص",
+      "repo": "المستودع (owner/name)",
+      "number": "الرقم",
+      "url": "العنوان (https)",
+      "text": "نص تحتويه الصفحة (اختياري)",
+      "path": "المسار الكامل للملف"
+    }
   }
 }

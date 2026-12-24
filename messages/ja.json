@@ -2568,5 +2568,48 @@
     "running": "前回の更新時に作業中",
     "notRunning": "前回の更新時は作業していません",
     "history": "以前の作業"
+  },
+  "taskChecks": {
+    "title": "チェック",
+    "note": "すべてのチェックが確認されるまで、タスクは完了になりません。Aegis のレビューは別です。",
+    "none": "チェックはありません。",
+    "badge": "チェック {confirmed}/{total}",
+    "refused": "完了にできませんでした：{total} 件中 {confirmed} 件のチェックが確認されています。",
+    "checkNow": "今すぐ確認",
+    "checking": "確認中...",
+    "add": "チェックを追加",
+    "remove": "削除",
+    "earlier": "以前の結果",
+    "loadFailed": "チェックを読み込めませんでした。",
+    "saveFailed": "うまくいきませんでした。もう一度お試しください。",
+    "result": {
+      "confirmed": "確認済み",
+      "contradicted": "事実と異なる",
+      "unchecked": "確認できず",
+      "waiting": "未確認"
+    },
+    "kind": {
+      "pr_merged": "プルリクエストがマージされている",
+      "issue_closed": "Issue がクローズされている",
+      "checks_passed": "プルリクエストのチェックが成功している",
+      "page_loads": "Web ページが読み込める",
+      "file_exists": "ファイルが存在する"
+    },
+    "label": {
+      "pr_merged": "プルリクエスト {target} がマージされている",
+      "issue_closed": "Issue {target} がクローズされている",
+      "checks_passed": "プルリクエスト {target} のチェックが成功している",
+      "page_loads": "{url} が読み込める",
+      "page_text": "{url} が読み込め、「{text}」を含む",
+      "file_exists": "ファイル {path} が存在する"
+    },
+    "field": {
+      "kind": "チェックの種類",
+      "repo": "リポジトリ（owner/name）",
+      "number": "番号",
+      "url": "アドレス（https）",
+      "text": "ページ内のテキスト（任意）",
+      "path": "ファイルのフルパス"
+    }
   }
 }
