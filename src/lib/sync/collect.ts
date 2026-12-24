@@ -35,7 +35,7 @@ const sessionIdOf = (raw: string) => (UUID.test(raw) ? raw : hashed(raw))
 const responseIdOf = (raw: string) => (/^[A-Za-z0-9_.:-]{1,120}$/.test(raw) ? raw : hashed(raw))
 
 /** Cutting a text can split a character in two; a database may refuse the half, so it is replaced. */
-const oneLine = (value: string, max: number) =>
+export const oneLine = (value: string, max: number) =>
   redactSecrets(value).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max).replace(/\p{Surrogate}/gu, '\ufffd').trim()
 
 /** A model, skill or task name, or null when it is empty or looks like a path. */

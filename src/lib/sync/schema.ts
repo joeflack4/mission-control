@@ -5,13 +5,17 @@
 
 import { z } from 'zod'
 
-/** 2 added `needsInput` and `unread` to sessions. Sender and receiver must be the same version. */
-export const SYNC_VERSION = 2
+/** 3 added `projects`. Sender and receiver must be the same version. */
+export const SYNC_VERSION = 3
 export const MAX_ITEMS = 1000
 export const MAX_BODY_BYTES = 4 * 1024 * 1024
 export const MAX_NAME = 120
 export const MAX_TITLE = 200
 export const MAX_REASON = 300
+export const MAX_DETAIL = 600
+export const MAX_LINK = 500
+/** What the Projects page may hold, so that one report can't grow without end. */
+export const PROJECT_LIMITS = { projects: 60, needs: 20, issues: 5, working: 30, machines: 10, bytes: 200_000 } as const
 
 export const CLAIM_KINDS = [
   'pr_merged', 'pr_opened', 'checks_passed', 'issue_closed', 'issue_opened', 'commit_pushed', 'page_live', 'file_written',
@@ -29,6 +33,16 @@ export function isGitHubLink(value: string): boolean {
   try {
     const url = new URL(value)
     return url.protocol === 'https:' && url.hostname === 'github.com' && !url.port && !url.username && !url.password && !url.search
+  } catch {
+    return false
+  }
+}
+
+/** A web page's address, without a name, password or query in it. */
+export function isPlainLink(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search
   } catch {
     return false
   }
@@ -92,6 +106,37 @@ const claim = z.strictObject({
   dismissed: z.boolean(),
 })
 
+const link = text(MAX_LINK).refine(isPlainLink, 'not a plain https link').nullable()
+const issues = z.array(z.strictObject({
+  /** Like `owner/repo#12`. */
+  ref: text(MAX_NAME),
+  title: text(MAX_TITLE),
+  link,
+  priority: text(30).nullable(),
+})).max(PROJECT_LIMITS.issues)
+const working = z.array(z.strictObject({ title: text(MAX_TITLE), machine: name })).max(PROJECT_LIMITS.working)
+
+/** What each project needs from its owner. Always the whole list: a new one replaces the old one. */
+export const projectNeedsSchema = z.strictObject({
+  /** When each computer's agents were last read. Null: at the time of the sync. */
+  machines: z.array(z.strictObject({ name, at: time.nullable() })).max(PROJECT_LIMITS.machines),
+  /** Agents that said something new since their questions were last written down. */
+  toReview: z.number().int().min(0).max(100_000),
+  projects: z.array(z.strictObject({
+    name: text(MAX_NAME),
+    main: z.boolean(),
+    link,
+    needs: z.array(z.strictObject({ title: text(MAX_REASON), detail: text(MAX_DETAIL).nullable(), link })).max(PROJECT_LIMITS.needs),
+    issuesForYou: issues,
+    issuesForAgents: issues,
+    working,
+  })).max(PROJECT_LIMITS.projects),
+  /** Running agents that belong to no project. */
+  working,
+}).refine(v => JSON.stringify(v).length <= PROJECT_LIMITS.bytes, 'too long')
+
+export type ProjectNeeds = z.infer<typeof projectNeedsSchema>
+
 /** Said by a receiver to a sender that uses another version of the format. */
 export const VERSION_ERROR = {
   error: `This copy reads version ${SYNC_VERSION} of the update format. Update the older of the two apps.`,
@@ -108,6 +153,8 @@ export const updateSchema = z.strictObject({
   responses: z.array(response).max(MAX_ITEMS),
   sessions: z.array(session).max(MAX_ITEMS),
   claims: z.array(claim).max(MAX_ITEMS),
+  /** Left out: no change. Null: there is no such list any more. */
+  projects: projectNeedsSchema.nullable().optional(),
 }).refine(u => u.responses.length + u.sessions.length + u.claims.length <= MAX_ITEMS, `more than ${MAX_ITEMS} items`)
 
 export type Update = z.infer<typeof updateSchema>

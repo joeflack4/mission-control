@@ -5,7 +5,7 @@
  */
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import type { SyncClaim, SyncResponse, SyncSession, Update } from '@/lib/sync/schema'
+import type { ProjectNeeds, SyncClaim, SyncResponse, SyncSession, Update } from '@/lib/sync/schema'
 import { MAX_BYTES, MAX_BYTES_TOTAL, TOTAL_ROWS_FACTOR } from './config.ts'
 import type { Db } from './db.ts'
 
@@ -33,16 +33,20 @@ export type Response = SyncResponse & { computerId: number }
 export type Session = SyncSession & { computerId: number }
 export type Claim = SyncClaim & { computerId: number }
 
-export interface Content {
+interface Items {
   sessions: Map<string, Session>
   responses: Map<string, Response>
   claims: Map<string, Claim>
+}
+export interface Content extends Items {
+  /** By computer: the last list each one sent. */
+  projects: Map<number, ProjectNeeds>
 }
 
 /** Column name, Postgres type and the field it comes from. */
 type Column = [column: string, type: string, field: string]
 
-const TABLES: Record<keyof Content, Column[]> = {
+const TABLES: Record<keyof Items, Column[]> = {
   sessions: [
     ['title', 'text', 'title'], ['project', 'text', 'project'], ['model', 'text', 'model'],
     ['started_at', 'bigint', 'startedAt'], ['last_activity_at', 'bigint', 'lastActivityAt'],
@@ -59,13 +63,13 @@ const TABLES: Record<keyof Content, Column[]> = {
     ['dismissed', 'boolean', 'dismissed'],
   ],
 }
-const KINDS = Object.keys(TABLES) as Array<keyof Content>
+const KINDS = Object.keys(TABLES) as Array<keyof Items>
 
 /**
  * Insert what is new and change what differs, only for rows of this computer. A row that
  * is the same, or another computer's, isn't touched at all.
  */
-function upsert(table: keyof Content): string {
+function upsert(table: keyof Items): string {
   const columns = TABLES[table]
   const names = columns.map(([column]) => column)
   const list = (prefix: string) => names.map(name => `${prefix}.${name}`).join(', ')
@@ -83,7 +87,7 @@ function upsert(table: keyof Content): string {
   `
 }
 
-function select(table: keyof Content): string {
+function select(table: keyof Items): string {
   const fields = TABLES[table].map(([column, , field]) => `${column} AS "${field}"`).join(', ')
   return `SELECT id, computer_id AS "computerId", ${fields} FROM ${table} WHERE id > $1 ORDER BY id LIMIT ${PAGE}`
 }
@@ -133,7 +137,7 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
   }
   const computers = (): Promise<Computer[]> => (computerCache ? Promise.resolve(computerCache) : inTurn(loadComputers))
 
-  async function loadTable<T extends { id: string }>(table: keyof Content): Promise<Map<string, T>> {
+  async function loadTable<T extends { id: string }>(table: keyof Items): Promise<Map<string, T>> {
     const all = new Map<string, T>()
     // Names repeat on most rows, so each is kept once.
     const names = new Map<string, string>()
@@ -156,6 +160,8 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
     sessions: await loadTable<Session>('sessions'),
     responses: await loadTable<Response>('responses'),
     claims: await loadTable<Claim>('claims'),
+    projects: new Map((await db.query<{ id: number; report: ProjectNeeds }>('SELECT computer_id AS id, report FROM project_needs'))
+      .map(row => [row.id, row.report])),
   })
 
   /** The computer this key belongs to, or null. Every stored hash is compared, in constant time. */
@@ -204,7 +210,8 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
         return [kind, JSON.parse(toJson([...byId.values()])) as Array<Record<string, unknown> & { id: string }>] as const
       }).filter(([, list]) => list.length > 0)
 
-      if (items.length === 0) {
+      const projects = update.projects && JSON.parse(toJson(update.projects)) as ProjectNeeds
+      if (items.length === 0 && projects === undefined) {
         await heartbeat(current)
         return 'stored'
       }
@@ -212,7 +219,7 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
       const time = now()
       const result = await db.transaction(async query => {
         await query('SELECT pg_advisory_xact_lock($1, $2)', [LOCK_COMPUTER, current.id])
-        const written: Array<{ kind: keyof Content; item: Record<string, unknown> & { id: string } }> = []
+        const written: Array<{ kind: keyof Items; item: Record<string, unknown> & { id: string } }> = []
         let added = 0
         let size = 0
         for (const [kind, list] of items) {
@@ -229,7 +236,15 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
             if (inserted) added++
           }
         }
-        if (written.length === 0) return null
+        // One row for each computer, bounded by the format, so it doesn't count towards the storage limits.
+        const projectsChanged = projects === undefined ? [] : projects === null
+          ? await query('DELETE FROM project_needs WHERE computer_id = $1 RETURNING computer_id', [current.id])
+          : await query(`
+              INSERT INTO project_needs AS p (computer_id, report) VALUES ($1, $2::jsonb)
+              ON CONFLICT (computer_id) DO UPDATE SET report = excluded.report WHERE p.report IS DISTINCT FROM excluded.report
+              RETURNING computer_id
+            `, [current.id, JSON.stringify(projects)])
+        if (written.length === 0 && projectsChanged.length === 0) return null
         // The key is checked once more here, in the database: it may have been cancelled there.
         const [row] = await query<{ items: number; bytes: number }>(`
           UPDATE computers SET items = items + $2, bytes = bytes + $3, last_sync_at = $4
@@ -263,6 +278,8 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
         for (const { kind, item } of result.written) {
           (content[kind] as Map<string, unknown>).set(item.id, { ...item, computerId: current.id })
         }
+        if (projects) content.projects.set(current.id, projects)
+        else if (projects === null) content.projects.delete(current.id)
       }
       changed()
       return 'stored'

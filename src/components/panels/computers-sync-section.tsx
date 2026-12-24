@@ -206,6 +206,7 @@ export function ComputersSyncSection({ isAdmin }: { isAdmin: boolean }) {
                 {(['sessions', 'responses', 'claims'] as const).map(kind => (
                   <li key={kind}>{t(`waiting.${kind}`, preview.counts[kind])}</li>
                 ))}
+                <li>{t(preview.projects ? 'projectsWaiting' : 'projectsSame')}</li>
               </ul>
               <pre tabIndex={0} aria-label={t('sample')} className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background p-3 text-xs text-foreground [overflow-wrap:anywhere]">
                 {JSON.stringify(preview.sample, null, 2)}

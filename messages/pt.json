@@ -116,7 +116,8 @@
     "collapseSidebar": "Recolher barra lateral",
     "expandSidebar": "Expandir barra lateral",
     "more": "Mais",
-    "logout": "Sair"
+    "logout": "Sair",
+    "projectNeeds": "Projetos"
   },
   "settings": {
     "language": "Idioma",
@@ -2508,6 +2509,31 @@
     "sentTitle": "Enviado",
     "sentText": "IDs e títulos de sessão, o nome da última pasta, modelo, status e horários. De cada resposta: ID, sessão, hora, modelo, tokens, dados de preço, skill e tarefa agendada. De cada afirmação: ID, sessão, tipo, resultado, hora, motivo, link do GitHub e se você marcou \"Não é uma afirmação\".",
     "neverTitle": "Nunca enviado",
-    "neverText": "Prompts, respostas, comandos, conteúdo de arquivos, a frase de uma afirmação, caminhos completos, nomes de usuário, variáveis de ambiente, chaves e senhas. O título de uma sessão é enviado, então não coloque dados privados nele."
+    "neverText": "Prompts, respostas, comandos, conteúdo de arquivos, a frase de uma afirmação, caminhos completos, nomes de usuário, variáveis de ambiente, chaves e senhas. O título de uma sessão é enviado, então não coloque dados privados nele.",
+    "projectsTitle": "Enviado para a página Projetos",
+    "projectsText": "Se você tem a skill project-needs: nomes e links dos projetos, o que cada um precisa de você, suas principais issues e os títulos dos agentes em execução. O Claude escreve o que um projeto precisa de você em uma ou duas frases, com base nas suas conversas.",
+    "projectsWaiting": "Página Projetos: a enviar",
+    "projectsSame": "Página Projetos: nada novo"
+  },
+  "projectNeeds": {
+    "title": "Projetos",
+    "subtitle": "O que cada projeto precisa de você, o que os agentes podem fazer sozinhos e o que está em execução agora.",
+    "loading": "Carregando...",
+    "loadFailed": "Não foi possível carregar.",
+    "forbidden": "Esta página não está disponível neste espaço de trabalho.",
+    "retry": "Tentar novamente",
+    "refresh": "Atualizar",
+    "refreshing": "Atualizando...",
+    "notInstalled": "Esta página precisa da skill project-needs do Claude Code na pasta de skills deste computador.",
+    "summary": "{needs, plural, =0 {Nada espera por você} one {# item precisa de você} other {# itens precisam de você}}, {running, plural, =0 {nenhum agente trabalhando agora} one {# agente trabalhando agora} other {# agentes trabalhando agora}}",
+    "lastRead": "Última leitura:",
+    "toReview": "{count, plural, one {# agente disse} other {# agentes disseram}} algo novo que ainda não está nesta lista. Execute /project-needs no Claude Code para atualizá-la.",
+    "needsYou": "Precisa de você",
+    "nothingWaiting": "Nada anotado espera por você.",
+    "issuesForYou": "Issues que precisam de você",
+    "issuesForAgents": "Issues que os agentes podem fazer sozinhos",
+    "noIssues": "Nenhuma.",
+    "workingNow": "Trabalhando agora ({count})",
+    "noProject": "Sem projeto"
   }
 }

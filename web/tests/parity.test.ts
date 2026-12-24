@@ -70,7 +70,7 @@ beforeAll(async () => {
   process.chdir(repo)
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-web-parity-'))
   app = await startApp()
-  await syncComputer('Demo laptop', '--bulk', '1500')
+  await syncComputer('Demo laptop', '--projects', '--bulk', '1500')
   await syncComputer('Demo desktop', '--variant', 'b')
 }, 120_000)
 
@@ -117,5 +117,12 @@ describe('the same totals as the main app', () => {
   it('knows which sessions need an answer', async () => {
     const sessions = [...(await app.store.content()).sessions.values()]
     expect(sessions.filter(s => s.needsInput).map(s => s.title).sort()).toEqual(['Offline map tiles', 'Tide chart cache'])
+  })
+
+  it('shows the projects the skill listed', async () => {
+    const shown = (await app.ask({ path: '/projects', cookie: await app.cookie() })).text
+    for (const words of ['Tide Tables', 'Choose a map provider', 'Issues agents can do on their own', 'Working now (2)', 'Weekend reading list']) {
+      expect(shown).toContain(words)
+    }
   })
 })

@@ -150,6 +150,14 @@ textarea {
 .columns .plot svg { flex: 1; min-width: 0; display: block; }
 .scale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11px; line-height: 1; color: var(--muted); min-width: 34px; }
 figcaption { display: flex; justify-content: space-between; margin: 6px 0 0 42px; font-size: 11px; color: var(--muted); }
+.needs { border: 1px solid var(--warn); border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
+.needs h3, .issues h3 { font-size: 12px; margin: 0 0 4px; color: var(--muted); }
+.needs h3 { color: var(--warn); }
+.needs ul, .issues ul, .working ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 14px; }
+.needs p, .issues p { margin: 0; font-size: 14px; }
+.issues { display: grid; gap: 12px; margin: 10px 0; }
+.small { color: var(--muted); font-size: 12px; }
+.working summary { font-size: 14px; color: var(--foreground); padding: 8px 0; }
 details summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 4px 0; border-bottom: 1px solid var(--border); }
@@ -164,6 +172,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
   .tiles { grid-template-columns: repeat(4, 1fr); }
   .tile.lead { grid-column: auto; }
   .tile.lead dd:not(.detail) { font-size: 22px; }
+  .issues { grid-template-columns: 1fr 1fr; gap: 16px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .pair section { margin: 0; }
 }
