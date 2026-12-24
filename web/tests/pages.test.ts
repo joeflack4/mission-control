@@ -201,6 +201,16 @@ describe('cost, skills and claims', () => {
     expect(computers).toContain('All computers Sessions 2 Cost $4.00')
   })
 
+  it('lets no computer move another\'s cost to a different skill', async () => {
+    const other = await app.addComputer('Demo desktop')
+    await app.update(key, body({ responses: [response('m1')] }))
+    // The same session ID, marked as a scheduled run of another skill.
+    await app.update(other.key, body({ responses: [response('m2', { task: 'nightly', skill: 'taken-over', at: Date.now() - 60_000 })] }))
+    const skills = text(await page('/skills'))
+    expect(skills).toContain('No skill $0.03 50%')
+    expect(skills).toContain('taken-over $0.03 50%')
+  })
+
   it('takes a project only from the same computer\'s session', async () => {
     const other = await app.addComputer('Demo desktop')
     await app.update(key, body({ sessions: [session('s1', { project: 'first-project' })] }))

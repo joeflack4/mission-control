@@ -45,6 +45,8 @@ export interface ChargedResponse {
   subagent: boolean
   project: string
   task?: string | null
+  /** What one scheduled run is, when the session's ID alone doesn't say: see the web app. */
+  run?: string
   record: UsageRecord
 }
 

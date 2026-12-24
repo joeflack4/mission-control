@@ -14,9 +14,9 @@ import { cleanTitle, scanClaudeHierarchy, type HierarchyNode } from '@/lib/claud
 import { scanClaudeResponses, scanClaudeSessions } from '@/lib/claude-sessions'
 import { config } from '@/lib/config'
 import { getDatabase } from '@/lib/db'
-import { redactSecrets } from '@/lib/secret-scanner'
+import { hashed, nameOf, oneLine, sessionIdOf, skillNameOf, timeOf, whole } from './clean'
 import {
-  CLAIM_KINDS, CLAIM_RESULTS, MAX_NAME, MAX_REASON, MAX_TITLE, hasPath, isGitHubLink, redactPaths, commandName,
+  CLAIM_KINDS, CLAIM_RESULTS, MAX_NAME, MAX_REASON, MAX_TITLE, hasPath, isGitHubLink, redactPaths,
   type SyncClaim, type SyncResponse, type SyncSession,
 } from './schema'
 
@@ -26,24 +26,8 @@ export interface SyncItems {
   claims: SyncClaim[]
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const hashed = (raw: string) => `h-${createHash('sha256').update(raw.split(/[/\\]/).pop() ?? '').digest('hex').slice(0, 32)}`
-
-/** A session ID is a transcript's file name. Claude Code's are UUIDs; anything else is hashed. */
-const sessionIdOf = (raw: string) => (UUID.test(raw) ? raw : hashed(raw))
 /** A response without an ID of its own gets one made from the file's path, which must not leave. */
 const responseIdOf = (raw: string) => (/^[A-Za-z0-9_.:-]{1,120}$/.test(raw) ? raw : hashed(raw))
-
-/** Cutting a text can split a character in two; a database may refuse the half, so it is replaced. */
-export const oneLine = (value: string, max: number) =>
-  redactSecrets(value).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max).replace(/\p{Surrogate}/gu, '\ufffd').trim()
-
-/** A model, skill or task name, or null when it is empty or looks like a path. */
-function nameOf(value: string | null | undefined): string | null {
-  if (!value) return null
-  const name = oneLine(value, MAX_NAME)
-  return !name || hasPath(name) || name.startsWith('/') || name.startsWith('~') || name.includes('\\') ? null : name
-}
 
 function titleOf(node: HierarchyNode | undefined): string | null {
   if (!node?.explicitTitle) return null
@@ -58,9 +42,6 @@ function projectOf(path: string | null): string | null {
   return oneLine(trimmed.split(/[/\\]/).pop() ?? '', MAX_NAME) || null
 }
 
-/** A time in epoch ms, never in the future: a wrong clock must not get everything refused. */
-const timeOf = (ms: number) => Math.min(Math.max(Math.floor(ms) || 0, 0), Date.now())
-const whole = (value: number) => Math.min(Math.max(Math.floor(value) || 0, 0), 10_000_000_000)
 const descendants = (node: HierarchyNode): number => node.children.reduce((sum, child) => sum + 1 + descendants(child), 0)
 
 async function collectSessions(): Promise<SyncSession[]> {
@@ -109,7 +90,7 @@ async function collectResponses(): Promise<SyncResponse[]> {
         fast: u.fast === true,
         usOnly: u.usOnly === true,
       },
-      skill: nameOf(record.skill && commandName(record.skill)),
+      skill: skillNameOf(record.skill),
       task: nameOf(task),
     })
   }

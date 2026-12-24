@@ -361,16 +361,16 @@ describe('private text', () => {
     expect(sentItems().filter(i => 'status' in i).map(i => i.project).sort()).toEqual([null, 'safe-project'])
   })
 
-  it('sends \'/skill\' as the skill, and no skill name that is a path', async () => {
+  it('sends a command of one word as its skill, and no command line, path or address', async () => {
     const dir = path.join(home, 'projects', 'demo')
     fs.mkdirSync(dir, { recursive: true })
-    const skills = ['/tidy', `/Users/${M}-user/notes`]
+    const skills = ['/tidy', `/Users/${M}-user/notes`, `/commit fix login for ${M}`, `see://${M}`]
     fs.writeFileSync(path.join(dir, `${main}.jsonl`), skills.map((attributionSkill, i) => JSON.stringify({
       sessionId: main, type: 'assistant', timestamp: '2026-12-01T12:00:00.000Z', attributionSkill,
       message: { id: `msg_${i}`, model: 'claude-sonnet-5-6', usage: { input_tokens: 10, output_tokens: 20 }, content: [] },
     })).join('\n') + '\n')
     await send.runSync()
-    expect(sentItems().filter(i => 'usage' in i).map(i => i.skill)).toEqual(['tidy', null])
+    expect(sentItems().filter(i => 'usage' in i).map(i => i.skill)).toEqual(['tidy', null, null, null])
   })
 
   it('takes paths and secrets out of a title someone set', async () => {

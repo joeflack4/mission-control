@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { config } from '@/lib/config'
-import { oneLine } from '@/lib/sync/collect'
+import { oneLine } from '@/lib/sync/clean'
 import { MAX_DETAIL, MAX_LINK, MAX_NAME, MAX_REASON, MAX_TITLE, PROJECT_LIMITS, isPlainLink, redactPaths } from '@/lib/sync/schema'
 import type { ReportIssue } from './types'
 

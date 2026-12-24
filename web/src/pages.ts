@@ -21,6 +21,8 @@ export function chargedResponses(content: Content): Array<ChargedResponse & { co
     return {
       computerId: r.computerId,
       sessionId: r.sessionId,
+      // Each computer's runs are its own, so that one can't move another's cost to a different skill.
+      run: `${r.computerId} ${r.sessionId}`,
       subagent: r.subagent,
       project: (session?.computerId === r.computerId && session.project) || '',
       task: r.task,
