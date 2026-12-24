@@ -12,6 +12,8 @@ import { syncTaskOutbound } from '@/lib/github-sync-engine';
 import { removeTaskFromGnap } from '@/lib/gnap-sync';
 import { config } from '@/lib/config';
 import { requireAgentTaskAccess, requireWorkspaceId } from '@/lib/enforcement/workspace-scope';
+import { hasChecks, refuseDone } from '@/lib/task-checks';
+import { isAgent } from '@/lib/task-checks/access';
 
 function formatTicketRef(prefix?: string | null, num?: number | null): string | undefined {
   if (!prefix || typeof num !== 'number' || !Number.isFinite(num) || num <= 0) return undefined
@@ -123,7 +125,7 @@ export async function PUT(
     }
     
     // Get current task for comparison
-    const currentTask = db
+    let currentTask = db
       .prepare('SELECT * FROM tasks WHERE id = ? AND workspace_id = ?')
       .get(taskId, workspaceId) as Task;
     
@@ -161,6 +163,14 @@ export async function PUT(
       assignedToProvided: assigned_to !== undefined,
     })
     
+    // The task's own checks. Awaited before anything is read for writing.
+    if (normalizedStatus === 'done' && hasAegisApproval(db, taskId, workspaceId)) {
+      const refusal = await refuseDone(taskId, workspaceId, { name: auth.user.username, id: auth.user.id })
+      if (refusal) return NextResponse.json(refusal, { status: 409 })
+      currentTask = db.prepare('SELECT * FROM tasks WHERE id = ? AND workspace_id = ?').get(taskId, workspaceId) as Task
+      if (!currentTask) return NextResponse.json({ error: 'Task not found' }, { status: 404 })
+    }
+
     const now = Math.floor(Date.now() / 1000);
     const descriptionMentionResolution = description !== undefined
       ? resolveMentionRecipients(description || '', db, workspaceId)
@@ -460,6 +470,11 @@ export async function DELETE(
 
     const taskDeny = requireAgentTaskAccess(auth.user, (task as Task).assigned_to ?? null);
     if (taskDeny) return taskDeny;
+
+    // Deleting and making it again would be a way round its checks.
+    if (isAgent(auth.user) && hasChecks(taskId, workspaceId)) {
+      return NextResponse.json({ error: 'Agents cannot delete a task that has checks' }, { status: 403 });
+    }
 
     // Delete task (cascades will handle comments)
     const stmt = db.prepare('DELETE FROM tasks WHERE id = ? AND workspace_id = ?');

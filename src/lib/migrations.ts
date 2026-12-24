@@ -1690,6 +1690,34 @@ const migrations: Migration[] = [
         CREATE TABLE IF NOT EXISTS project_prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       `)
     }
+  },
+  {
+    id: '061_task_checks',
+    up(db: Database.Database) {
+      db.exec(`
+        -- A task's own checks. A removed one keeps its row and its results.
+        CREATE TABLE IF NOT EXISTS task_checks (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          workspace_id INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          target TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          removed_at INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_task_checks_task ON task_checks(workspace_id, task_id);
+        CREATE TABLE IF NOT EXISTS task_check_results (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          check_id INTEGER NOT NULL REFERENCES task_checks(id) ON DELETE CASCADE,
+          result TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          evidence_url TEXT,
+          checked_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_task_check_results_check ON task_check_results(check_id, id);
+      `)
+    }
   }
 ]
 
