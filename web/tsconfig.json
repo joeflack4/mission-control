@@ -17,5 +17,5 @@
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "scripts/**/*.mts", "vitest.config.ts"],
   // It loads the main app's own modules, which the main app's type check covers.
-  "exclude": ["tests/parity.test.ts"]
+  "exclude": ["tests/parity.test.ts", "tests/collector-parity.test.ts"]
 }

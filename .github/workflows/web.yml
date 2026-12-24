@@ -80,7 +80,9 @@ jobs:
             test "$(status "localhost:8080$path")" = 303
           done
           test "$(status localhost:8080/api/anything)" = 401
-          test "$(status -X POST localhost:8080/api/sync/updates -d '{}')" = 401
+          for path in /api/sync/updates /api/ingest /api/heartbeat; do
+            test "$(status -X POST "localhost:8080$path" -d '{}')" = 401
+          done
           test "$(status -X POST localhost:8080/computers -d 'action=add&name=x')" = 303
           test "$(status localhost:8080/login)" = 200
           test "$(status localhost:8080/static/app.css)" = 200

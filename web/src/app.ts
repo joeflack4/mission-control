@@ -4,7 +4,7 @@
  * thing it connects to is its database.
  *
  * Without a sign-in only these answer: the health check, robots.txt, the sign-in page
- * and its style sheet, and, with a computer key, the route for updates.
+ * and its style sheet, and, with a computer key, the routes computers send to.
  */
 
 import { createHmac } from 'node:crypto'
@@ -34,6 +34,8 @@ const MAX_PASSWORD_CHECKS = 4
 /** A form is a few bytes, so one that takes longer is only holding a place. */
 const FORM_MS = 8_000
 const PAGE_PATHS: string[] = PAGES.map(([path]) => path)
+/** They answer with a computer key, never a sign-in. */
+const SENDER_PATHS = ['/api/sync/updates', '/api/ingest', '/api/heartbeat']
 
 export function createApp({ config, store, now = Date.now, log = console.error }: AppOptions): Server {
   const receive = createReceiver(store, config.sessionSecret, now)
@@ -96,8 +98,12 @@ export function createApp({ config, store, now = Date.now, log = console.error }
       case 'GET /static/app.css':
         return send(res, 200, 'text/css; charset=utf-8', STYLE)
       case 'POST /api/sync/updates':
-        // Takes a computer key and nothing else.
-        return receive(req, res)
+        // These three take a computer key and nothing else.
+        return receive.updates(req, res)
+      case 'POST /api/ingest':
+        return receive.ingest(req, res)
+      case 'POST /api/heartbeat':
+        return receive.heartbeat(req, res)
       case 'GET /login':
         return signedIn(req) ? redirect(res, '/') : sendHtml(res, 200, loginPage())
       case 'POST /login':
@@ -117,7 +123,7 @@ export function createApp({ config, store, now = Date.now, log = console.error }
       if (!fields) return sendHtml(res, 413, errorPage('Too long', 'That was too long.'))
       return pages.change(res, fields, ownAddress(req))
     }
-    const known = PAGE_PATHS.includes(path) || path === '/logout' || path === '/api/sync/updates'
+    const known = PAGE_PATHS.includes(path) || path === '/logout' || SENDER_PATHS.includes(path)
     return known
       ? sendHtml(res, 405, errorPage('Not allowed', 'That can\'t be done here.'))
       : sendHtml(res, 404, errorPage('Not found', 'There is no such page.'))
@@ -129,7 +135,7 @@ export function createApp({ config, store, now = Date.now, log = console.error }
       // The kind of error only: its message can hold what was sent, or where the database is.
       log(`request failed: ${req.method === 'POST' ? 'POST' : 'GET'} ${describe(error)}`)
       if (res.headersSent) return res.destroy()
-      if (req.url === '/api/sync/updates') return sendJson(res, 500, { error: 'Failed to store the update' })
+      if (SENDER_PATHS.includes(req.url ?? '')) return sendJson(res, 500, { error: 'Failed to store the update' })
       sendHtml(res, 500, errorPage('Something went wrong', 'Try again in a moment.'))
     })
   })

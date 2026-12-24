@@ -10,12 +10,30 @@ only thing it connects to is its database.
 |---|---|
 | Now | Sessions that need you, then running ones, then recent ones |
 | Cost | Total, by day, model and project, at API list prices |
-| Skills | Cost per skill |
+| Skills | Cost per skill, split by computer when there are several |
 | Claims | How many claims were confirmed, contradicted ones first |
 | Computers | Add a computer, see its key once, replace or cancel it, last sync |
 
 Every page says for each computer whether it's live (a sync in the last 35 minutes) or "as of" when. A session that a
 quiet computer last reported as running is shown as "was running".
+
+## A computer with only the skill-costs collector
+
+A computer that runs no dashboard can send its costs with the collector from
+[skill-costs](https://github.com/joeflack4/skill-costs), unchanged: `python3 skill_costs.py setup --url <this app>`, then
+`run` and `install`. Add the computer here first. The collector only saves a token shaped like skill-costs' own, so the
+page shows the computer's key in a second spelling for it (`sc_web_…`). A computer with both can use one entry.
+
+It posts to `/api/ingest` and `/api/heartbeat`. Only its fields are accepted ([src/collector.ts](src/collector.ts)).
+Session titles and Claude Code's own total are checked and not stored.
+
+**Counting once.** Both senders take a response's ID from the transcript's `message.id`. The computer that sends it first
+keeps it, so it is in the total once and under that computer in the split.
+
+- The same prices give the same cost per skill as skill-costs. This app uses the main app's prices.
+- The first run sends one session at a time. Past 120 sessions a minute it's told to wait, and the next run carries on.
+- A quiet computer's collector says it's there every 12 hours, so it mostly shows "as of" rather than "live".
+- It only has the transcripts still on the computer. History that only skill-costs' database has isn't moved.
 
 ## How it shares code
 
@@ -69,6 +87,8 @@ In the dashboard: Computers, "Send from this computer", address `http://127.0.0.
 export TEST_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/postgres   # it creates and drops its own databases
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 pnpm api:parity   # the main app's real sender against this app; needs `pnpm install` in the folder above too
+# Also compares with skill-costs' own collector and report (needs python3 and psql; CI doesn't run this part):
+SKILL_COSTS_DIR=/path/to/skill-costs pnpm api:parity
 ```
 
 To see how a quiet computer looks, [tests/support/clock-server.ts](tests/support/clock-server.ts) runs the app with a clock
@@ -82,7 +102,8 @@ that can be moved. It isn't part of the built app.
 - Wrong passwords: 5 for each address every 15 minutes, counted in memory. There's no limit for everyone together, because a
   stranger could use that to shut you out. The password is 192 random bits, so guessing it is hopeless. **Use only a
   password made by the script.**
-- Each computer has its own key, which can only send that computer's updates. Only its hash is stored.
+- Each computer has its own key, which can only send that computer's updates. Only its hash is stored. Its second spelling,
+  for the collector, is the same secret: cancelling or replacing the key ends both.
 
 ## Put it online
 
@@ -125,7 +146,8 @@ Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer
 
 ## Limits worth knowing
 
-- Skills joined under one name on a computer's dashboard are counted apart here: the names aren't sent.
+- Skills joined under one name on a computer's dashboard are counted apart here: the names aren't sent. The same goes for
+  names and scheduled tasks set up in skill-costs, and its cloud sessions (telemetry) aren't taken.
 - The first page after the app wakes reads everything from the database. With a very large history that takes a few
   seconds and uses Neon's data transfer allowance.
 - A full computer is refused new items, and its dashboard says so. Nothing is deleted by itself, and the app has no button
