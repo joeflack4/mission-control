@@ -7,7 +7,6 @@
  * paths, user names and environment values have no field to go in.
  */
 
-import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { syncClaims, type ClaimRow } from '@/lib/claims'
 import { cleanTitle, scanClaudeHierarchy, type HierarchyNode } from '@/lib/claude-hierarchy'

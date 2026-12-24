@@ -109,6 +109,17 @@ describe('the collector', () => {
     expect(second.usage).toMatchObject({ input: 0, cacheRead: 10_000_000_000, output: 1, webSearches: 1_000_000 })
   })
 
+  it('keeps a time that is a little ahead, so that sending it again changes nothing', async () => {
+    const ts = new Date(Date.now() + 2 * 3_600_000).toISOString()
+    const counted = async () => (await app.db.query('SELECT * FROM computers'))[0]
+    await ingest(batch([request('m1', { ts })]))
+    const [first] = await app.db.query<{ at: string }>('SELECT at FROM responses')
+    expect(Number(first.at)).toBe(Date.parse(ts))
+    const { bytes } = await counted() as { bytes: unknown }
+    await ingest(batch([request('m1', { ts })]))
+    expect((await counted() as { bytes: unknown }).bytes).toEqual(bytes)
+  })
+
   it('hashes a session ID that is no UUID, as the dashboard does', async () => {
     const uuid = '00000000-0000-4000-8000-000000000001'
     await ingest(batch([request('m1', { session_id: 'agent-demo' }), request('m2', { session_id: uuid })]))
