@@ -1,6 +1,7 @@
 import { USAGE_PERIODS, type ClaudeUsageReport, type RunMode, type UsagePeriod } from '@/lib/claude-usage-report'
 import { costColumns, rankedBars } from './charts.ts'
 import { html, type Html } from './html.ts'
+import type { ComputerState } from './layout.ts'
 import { formatCount, formatDay, formatUsd, LOCALE, plural, TIME_ZONE } from './format.ts'
 
 /** Rows shown in the model and project lists; the rest are added up as "Other". */
@@ -74,7 +75,12 @@ export function costPage(report: ClaudeUsageReport): Html {
   `
 }
 
-export function skillsPage(report: ClaudeUsageReport): Html {
+export function skillsPage(report: ClaudeUsageReport, computers: ComputerState[]): Html {
+  const names = new Map(computers.map(computer => [computer.id, computer.name]))
+  // With one computer, its part would only repeat the skill's amount.
+  const parts = (split: ClaudeUsageReport['bySkill'][number]['split']) => computers.length > 1
+    ? split?.map(part => ({ label: names.get(part.key) ?? 'Unknown computer', cost: part.cost }))
+    : undefined
   const share = (value: number) => (value > 0 && value < 0.01 ? '<1%' : `${Math.round(value * 100)}%`)
   const runs = (mode: RunMode, name: string) => ({ href: `/skills?days=${report.days}&runs=${mode}`, name, current: report.runs === mode })
   return html`
@@ -94,11 +100,13 @@ export function skillsPage(report: ClaudeUsageReport): Html {
             skill.lastUsed ? `last used ${formatDay(LOCALE, localDay(skill.lastUsed))}` : null,
           ].filter(Boolean).join(' · '),
           cost: skill.cost,
+          parts: parts(skill.split),
         })))}
       </section>
       <ul class="note">
         <li>The response in which Claude decides to use a skill counts as "No skill", except in scheduled runs.</li>
         <li>A skill used late in a long conversation looks dearer, because each response re-reads the conversation.</li>
+        ${computers.length > 1 ? html`<li>A response that two computers report counts once, for the one that sent it first.</li>` : ''}
         <li>Renamed skills joined on a computer's own dashboard are counted apart here.</li>
       </ul>
     `}

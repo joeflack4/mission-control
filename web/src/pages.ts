@@ -14,11 +14,12 @@ import { tasksPage } from './views/tasks.ts'
 import type { Html } from './views/html.ts'
 
 /** The responses as the main app's grouping code takes them. */
-export function chargedResponses(content: Content): ChargedResponse[] {
+export function chargedResponses(content: Content): Array<ChargedResponse & { computerId: number }> {
   return Array.from(content.responses.values(), r => {
     // A response takes its project only from a session of the computer that sent both.
     const session = content.sessions.get(r.sessionId)
     return {
+      computerId: r.computerId,
       sessionId: r.sessionId,
       subagent: r.subagent,
       project: (session?.computerId === r.computerId && session.project) || '',
@@ -37,7 +38,7 @@ export function createPages(store: Store, now: () => number) {
     const key = `${store.version()}|${days}|${runs}|${new Date(time).toDateString()}`
     let made = reports.get(key)
     if (!made) {
-      made = summarizeClaudeUsage(chargedResponses(content), days, new Date(time), { runs })
+      made = summarizeClaudeUsage(chargedResponses(content), days, new Date(time), { runs, splitBy: r => r.computerId })
       if (reports.size >= 16) reports.clear()
       reports.set(key, made)
     }
@@ -112,7 +113,7 @@ export function createPages(store: Store, now: () => number) {
       if (days === null) return redirect(res, path), true
       const runs: RunMode = query.get('runs') === 'label' ? 'label' : 'whole'
       title = path === '/cost' ? 'Cost' : 'Skills'
-      body = path === '/cost' ? costPage(report(content, days, runs)) : skillsPage(report(content, days, runs))
+      body = path === '/cost' ? costPage(report(content, days, runs)) : skillsPage(report(content, days, runs), computers)
     }
     sendHtml(res, 200, page(path, title, computers, body))
     return true
