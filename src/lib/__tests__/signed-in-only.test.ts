@@ -76,6 +76,16 @@ const changes = (who: Record<string, string>) => ({
   'reset it with the key in a list': () => settings.DELETE(request('/api/settings', 'DELETE', who, { key: ['security.api_key_hash'] })),
 })
 
+/** The routes that queue, approve and run provisioning jobs. A job can create an OS user. */
+const jobRoutes: Array<[string, (who: Record<string, string>) => Promise<Response>]> = [
+  ['tenants', async who => (await import('@/app/api/super/tenants/route')).POST(request('/api/super/tenants', 'POST', who, {}))],
+  ['provision-jobs', async who => (await import('@/app/api/super/provision-jobs/route')).POST(request('/api/super/provision-jobs', 'POST', who, {}))],
+  ['provision-jobs/ID', async who => (await import('@/app/api/super/provision-jobs/[id]/route')).POST(request('/api/super/provision-jobs/999', 'POST', who, { action: 'approve' }), noSuchId)],
+  ['provision-jobs/ID/run', async who => (await import('@/app/api/super/provision-jobs/[id]/run/route')).POST(request('/api/super/provision-jobs/999/run', 'POST', who, {}), noSuchId)],
+  ['tenants/ID/decommission', async who => (await import('@/app/api/super/tenants/[id]/decommission/route')).POST(request('/api/super/tenants/999/decommission', 'POST', who, {}), noSuchId)],
+]
+const noSuchId = { params: Promise.resolve({ id: '999' }) }
+
 const snapshot = () => JSON.stringify([
   'SELECT id, username, role, password_hash, is_approved FROM users',
   'SELECT key, value FROM settings',
@@ -97,6 +107,12 @@ describe.each([
 
   it('may not create an OS user', async () => {
     const response = await osUsers.POST(request('/api/super/os-users', 'POST', key, {}))
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: REFUSAL })
+  })
+
+  it.each(jobRoutes)('may not use %s', async (_path, post) => {
+    const response = await post(key)
     expect(response.status).toBe(403)
     expect(await response.json()).toEqual({ error: REFUSAL })
   })
@@ -129,5 +145,9 @@ describe('a signed-in admin', () => {
 
   it('gets as far as the input check when creating an OS user', async () => {
     expect((await osUsers.POST(request('/api/super/os-users', 'POST', admin, {}))).status).toBe(400)
+  })
+
+  it.each(jobRoutes)('gets past the check on %s', async (_path, post) => {
+    expect([400, 404]).toContain((await post(admin)).status)
   })
 })

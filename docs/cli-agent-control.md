@@ -86,7 +86,7 @@ node scripts/mc-cli.cjs sessions control --id <session-id> --action terminate
 - trends [--timeframe]
 - export [--format json|csv] [--timeframe] [--limit]
 - rotate (shows current key info)
-- rotate --confirm (generates new key -- needs a signed-in admin: run `mc auth login` first)
+- rotate --confirm (generates new key -- needs a signed-in admin: run `mc auth login` first, and `mc auth logout` after)
 
 ### skills
 - list

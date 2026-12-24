@@ -333,7 +333,7 @@ This violates least-privilege. A compromised agent session leaks admin access.
 
 The global key and agent keys are refused for these, which need a signed-in admin: creating, changing and deleting
 users, deciding access requests, rotating the global key, changing `security.*` settings, creating agent keys and
-creating OS users.
+creating OS users, and queuing, approving and running tenant provisioning jobs.
 
 ### Recommended: Agent-Scoped Keys
 
@@ -347,6 +347,8 @@ pnpm mc raw --method POST --path /api/agents/5/keys --body '{
   "scopes": ["viewer", "agent:self", "agent:diagnostics", "tasks:write"],
   "expires_in_days": 30
 }' --json
+# Until you sign out, every program that uses this CLI is signed in as you
+pnpm mc auth logout
 ```
 
 Scoped keys:
@@ -361,7 +363,7 @@ Scoped keys:
 | Method | Role | Use Case |
 |--------|------|----------|
 | Agent-scoped key (`mca_...`) | Per-scope | Autonomous agents (recommended) |
-| Global API key | admin | Admin scripts, CI/CD, initial setup |
+| Global API key | admin | Admin scripts, CI/CD |
 | Session cookie | Per-user role | Human operators via web UI |
 | Proxy header | Per-user role | SSO/gateway-authenticated users |
 
