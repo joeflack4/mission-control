@@ -80,10 +80,13 @@ function makeHome(name: string, n: number, ...options: string[]): string {
   addEdges(home, n)
   for (const file of fs.readdirSync(path.join(home, 'projects'), { recursive: true, encoding: 'utf8' })) {
     if (!file.endsWith('.jsonl')) continue
-    const full = path.join(home, 'projects', file)
-    const written = fs.statSync(full)
-    fs.writeFileSync(full, fs.readFileSync(full, 'utf8').replaceAll('claude-opus-5-6', 'claude-opus-5-5').replaceAll('claude-sonnet-5-6', SONNET))
-    fs.utimesSync(full, written.atime, written.mtime)
+    const open = fs.openSync(path.join(home, 'projects', file), 'r+')
+    const written = fs.fstatSync(open)
+    const lines = fs.readFileSync(open, 'utf8').replaceAll('claude-opus-5-6', 'claude-opus-5-5').replaceAll('claude-sonnet-5-6', SONNET)
+    fs.ftruncateSync(open)
+    fs.writeSync(open, lines, 0)
+    fs.futimesSync(open, written.atime, written.mtime)
+    fs.closeSync(open)
   }
   return home
 }
@@ -92,6 +95,7 @@ function makeHome(name: string, n: number, ...options: string[]): string {
 async function sendFromDashboard(app: TestApp, name: string, home: string): Promise<void> {
   const Database = createRequire(path.join(repo, 'package.json'))('better-sqlite3')
   vi.stubEnv('MC_CLAUDE_HOME', home)
+  vi.stubEnv('MC_SYNC_ALLOW_LOCAL_HTTP', '1')
   vi.stubEnv('MISSION_CONTROL_DATA_DIR', path.join(path.dirname(home), 'data'))
   vi.resetModules()
   const { runMigrations } = await import('@/lib/migrations')
