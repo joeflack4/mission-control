@@ -5,8 +5,8 @@
 
 import { z } from 'zod'
 
-/** 3 added `projects`. Sender and receiver must be the same version. */
-export const SYNC_VERSION = 3
+/** 4 added IDs, issue texts and what agents are doing to `projects`. Sender and receiver must be the same version. */
+export const SYNC_VERSION = 4
 export const MAX_ITEMS = 1000
 export const MAX_BODY_BYTES = 4 * 1024 * 1024
 export const MAX_NAME = 120
@@ -15,7 +15,7 @@ export const MAX_REASON = 300
 export const MAX_DETAIL = 600
 export const MAX_LINK = 500
 /** What the Projects page may hold, so that one report can't grow without end. */
-export const PROJECT_LIMITS = { projects: 60, needs: 20, issues: 5, working: 30, machines: 10, bytes: 200_000 } as const
+export const PROJECT_LIMITS = { projects: 60, needs: 20, issues: 5, working: 30, machines: 10, agents: 10, issueText: 300, bytes: 400_000 } as const
 
 export const CLAIM_KINDS = [
   'pr_merged', 'pr_opened', 'checks_passed', 'issue_closed', 'issue_opened', 'commit_pushed', 'page_live', 'file_written',
@@ -116,20 +116,34 @@ const issues = z.array(z.strictObject({
   title: text(MAX_TITLE),
   link,
   priority: text(30).nullable(),
+  /** The start of the issue's text. */
+  body: text(PROJECT_LIMITS.issueText).nullable(),
 })).max(PROJECT_LIMITS.issues)
-const working = z.array(z.strictObject({ title: text(MAX_TITLE), machine: name })).max(PROJECT_LIMITS.working)
+const rowId = z.number().int().min(0).max(2_147_483_647)
+const working = z.array(z.strictObject({
+  id: rowId,
+  title: text(MAX_TITLE),
+  machine: name,
+  /** What it is doing, in one sentence and in a few. Claude wrote both. */
+  summary: text(MAX_REASON).nullable(),
+  detail: text(1000).nullable(),
+})).max(PROJECT_LIMITS.working)
 
 /** What each project needs from its owner. Always the whole list: a new one replaces the old one. */
 export const projectNeedsSchema = z.strictObject({
-  /** When each computer's agents were last read. Null: at the time of the sync. */
-  machines: z.array(z.strictObject({ name, at: time.nullable() })).max(PROJECT_LIMITS.machines),
+  /** When each computer's agents were last read. */
+  machines: z.array(z.strictObject({ name, at: time })).max(PROJECT_LIMITS.machines),
   /** Agents that said something new since their questions were last written down. */
   toReview: z.number().int().min(0).max(100_000),
   projects: z.array(z.strictObject({
     name: text(MAX_NAME),
     main: z.boolean(),
     link,
-    needs: z.array(z.strictObject({ title: text(MAX_REASON), detail: text(MAX_DETAIL).nullable(), link })).max(PROJECT_LIMITS.needs),
+    needs: z.array(z.strictObject({
+      id: rowId, title: text(MAX_REASON), detail: text(MAX_DETAIL).nullable(), link,
+      /** The agents that asked. */
+      agents: z.array(z.strictObject({ title: text(MAX_TITLE), machine: name })).max(PROJECT_LIMITS.agents),
+    })).max(PROJECT_LIMITS.needs),
     issuesForYou: issues,
     issuesForAgents: issues,
     working,

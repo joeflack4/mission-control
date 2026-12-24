@@ -2510,10 +2510,10 @@
     "sentText": "Sitzungs-IDs und Titel, der letzte Ordnername, Modell, Status und Zeiten. Je Antwort: ID, Sitzung, Zeit, Modell, Tokenzahlen, Preisangaben, Skill und Name der geplanten Aufgabe. Je Behauptung: ID, Sitzung, Art, Ergebnis, Zeit, Begründung, GitHub-Link und ob als „Keine Behauptung“ markiert.",
     "neverTitle": "Nie gesendet",
     "neverText": "Eingaben, Antworten, Befehle, Dateiinhalte, der Satz einer Behauptung, vollständige Pfade, Benutzernamen, Umgebungswerte, Schlüssel und Passwörter. Titel von Sitzungen werden gesendet, also nichts Privates hineinschreiben.",
-    "projectsTitle": "Für die Projektseite gesendet",
-    "projectsText": "Mit dem Skill project-needs: Projektnamen und Links, was jedes Projekt von dir braucht, die wichtigsten Issues und die Titel laufender Agenten. Was ein Projekt von dir braucht, schreibt Claude in ein bis zwei Sätzen anhand deiner Unterhaltungen.",
-    "projectsWaiting": "Projektseite: wird gesendet",
-    "projectsSame": "Projektseite: nichts Neues"
+    "projectsTitle": "Für Agentenaufgaben gesendet",
+    "projectsText": "Mit dem Skill project-needs: Projektnamen und Links, was jedes Projekt von dir braucht, die wichtigsten Issues mit dem Anfang ihrer Texte sowie laufende Agenten und woran sie arbeiten. Claude schreibt diese Sätze anhand deiner Unterhaltungen. Stand: dein letztes Aktualisieren.",
+    "projectsWaiting": "Agentenaufgaben: wird gesendet",
+    "projectsSame": "Agentenaufgaben: nichts Neues"
   },
   "projectNeeds": {
     "title": "Agentenaufgaben",

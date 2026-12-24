@@ -10,7 +10,7 @@ import { computerTotals, computersPage, type ComputersView } from './views/compu
 import { costPage, skillsPage } from './views/cost.ts'
 import { LIVE_MS, page, type ComputerState } from './views/layout.ts'
 import { nowPage } from './views/now.ts'
-import { projectsPage } from './views/projects.ts'
+import { tasksPage } from './views/tasks.ts'
 import type { Html } from './views/html.ts'
 
 /** The responses as the main app's grouping code takes them. */
@@ -91,7 +91,7 @@ export function createPages(store: Store, now: () => number) {
       return true
     }
 
-    if (!['/', '/projects', '/cost', '/skills', '/claims'].includes(path)) return false
+    if (!['/', '/tasks', '/cost', '/skills', '/claims'].includes(path)) return false
     const computers = await computerStates()
     const content = await store.content()
     let title: string
@@ -99,9 +99,9 @@ export function createPages(store: Store, now: () => number) {
     if (path === '/') {
       title = 'Now'
       body = nowPage([...content.sessions.values()], computers, now())
-    } else if (path === '/projects') {
-      title = 'Projects'
-      body = projectsPage(content.projects, computers)
+    } else if (path === '/tasks') {
+      title = 'Agent Tasks'
+      body = tasksPage(content.projects, computers, query)
     } else if (path === '/claims') {
       const days = period(CLAIM_PERIODS, 7)
       if (days === null) return redirect(res, path), true

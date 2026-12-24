@@ -2510,10 +2510,10 @@
     "sentText": "ID y títulos de sesión, el nombre de la última carpeta, modelo, estado y horas. De cada respuesta: ID, sesión, hora, modelo, tokens, datos de precio, skill y tarea programada. De cada afirmación: ID, sesión, tipo, resultado, hora, motivo, enlace de GitHub y si la marcaste como «No es una afirmación».",
     "neverTitle": "Nunca se envía",
     "neverText": "Prompts, respuestas, comandos, contenido de archivos, la frase de una afirmación, rutas completas, nombres de usuario, variables de entorno, claves ni contraseñas. El título de una sesión sí se envía: no pongas datos privados en él.",
-    "projectsTitle": "Se envía para la página Proyectos",
-    "projectsText": "Si tienes la skill project-needs: nombres y enlaces de proyectos, lo que cada uno necesita de ti, sus issues principales y los títulos de los agentes en ejecución. Claude escribe lo que un proyecto necesita de ti en una o dos frases, a partir de tus conversaciones.",
-    "projectsWaiting": "Página Proyectos: por enviar",
-    "projectsSame": "Página Proyectos: nada nuevo"
+    "projectsTitle": "Se envía para Tareas de agentes",
+    "projectsText": "Si tienes la skill project-needs: nombres y enlaces de proyectos, lo que cada uno necesita de ti, sus issues principales con el inicio del texto, y los agentes en ejecución con lo que hacen. Claude escribe estas frases a partir de tus conversaciones. Según tu última actualización.",
+    "projectsWaiting": "Tareas de agentes: por enviar",
+    "projectsSame": "Tareas de agentes: nada nuevo"
   },
   "projectNeeds": {
     "title": "Tareas de agentes",

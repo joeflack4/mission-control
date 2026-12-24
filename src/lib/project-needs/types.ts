@@ -27,6 +27,8 @@ export interface ReportWork {
   machine: string
   /** One sentence on what it is doing, or null when nobody has written one. */
   summary: string | null
+  /** The same in a few sentences. */
+  detail: string | null
 }
 
 export interface ReportProject {
