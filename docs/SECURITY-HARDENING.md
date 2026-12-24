@@ -347,7 +347,7 @@ pnpm mc raw --method POST --path /api/agents/5/keys --body '{
   "scopes": ["viewer", "agent:self", "agent:diagnostics", "tasks:write"],
   "expires_in_days": 30
 }' --json
-# Until you sign out, every program that uses this CLI is signed in as you
+# Until you sign out, every program that uses this CLI, or its MCP server, is signed in as you
 pnpm mc auth logout
 ```
 

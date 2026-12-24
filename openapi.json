@@ -8947,6 +8947,7 @@
           "Super Admin"
         ],
         "summary": "Create provision job",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "createProvisionJob",
         "requestBody": {
           "required": true,
@@ -9038,6 +9039,7 @@
       "post": {
         "tags": ["Super Admin"],
         "summary": "Change provision job approval state",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "updateProvisionJobState",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
@@ -9084,6 +9086,7 @@
           "Super Admin"
         ],
         "summary": "Run provision job",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "runProvisionJob",
         "parameters": [
           {
@@ -9185,6 +9188,7 @@
           "Super Admin"
         ],
         "summary": "Create tenant and bootstrap job",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "createTenant",
         "requestBody": {
           "required": true,
@@ -9253,6 +9257,7 @@
           "Super Admin"
         ],
         "summary": "Decommission tenant",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
         "operationId": "decommissionTenant",
         "parameters": [
           {
