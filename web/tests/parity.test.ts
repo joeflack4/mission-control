@@ -19,6 +19,8 @@ import { startApp, type TestApp } from './helpers.ts'
 const repo = fileURLToPath(new URL('../../', import.meta.url))
 const state = vi.hoisted(() => {
   process.env.MC_SYNC_SECRET_STORE = 'file'
+  // The web app under test is served over plain http on this computer.
+  process.env.MC_SYNC_ALLOW_LOCAL_HTTP = '1'
   return { db: null }
 })
 vi.mock('@/lib/db', () => ({ getDatabase: () => state.db, logAuditEvent: vi.fn() }))
