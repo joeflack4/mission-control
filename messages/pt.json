@@ -2568,5 +2568,48 @@
     "running": "Trabalhando na última atualização",
     "notRunning": "Sem trabalhar na última atualização",
     "history": "Trabalho anterior"
+  },
+  "taskChecks": {
+    "title": "Verificações",
+    "note": "A tarefa só fica concluída quando todas as verificações forem confirmadas. A avaliação do Aegis é separada.",
+    "none": "Sem verificações.",
+    "badge": "{confirmed} de {total} verificações",
+    "refused": "Não foi marcada como concluída: {confirmed} de {total} verificações confirmadas.",
+    "checkNow": "Verificar agora",
+    "checking": "Verificando...",
+    "add": "Adicionar verificação",
+    "remove": "Remover",
+    "earlier": "Resultados anteriores",
+    "loadFailed": "Não foi possível carregar as verificações.",
+    "saveFailed": "Não funcionou. Tente de novo.",
+    "result": {
+      "confirmed": "Confirmado",
+      "contradicted": "Desmentido",
+      "unchecked": "Não foi possível verificar",
+      "waiting": "Não verificado"
+    },
+    "kind": {
+      "pr_merged": "Um pull request foi mesclado",
+      "issue_closed": "Uma issue foi fechada",
+      "checks_passed": "As verificações de um pull request passaram",
+      "page_loads": "Uma página web carrega",
+      "file_exists": "Um arquivo existe"
+    },
+    "label": {
+      "pr_merged": "O pull request {target} foi mesclado",
+      "issue_closed": "A issue {target} foi fechada",
+      "checks_passed": "Verificações do pull request {target} passaram",
+      "page_loads": "{url} carrega",
+      "page_text": "{url} carrega e contém \"{text}\"",
+      "file_exists": "O arquivo {path} existe"
+    },
+    "field": {
+      "kind": "Tipo de verificação",
+      "repo": "Repositório (owner/name)",
+      "number": "Número",
+      "url": "Endereço (https)",
+      "text": "Texto na página (opcional)",
+      "path": "Caminho completo do arquivo"
+    }
   }
 }

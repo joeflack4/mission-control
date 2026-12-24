@@ -2568,5 +2568,48 @@
     "running": "上次重新整理時正在工作",
     "notRunning": "上次重新整理時未在工作",
     "history": "先前的工作"
+  },
+  "taskChecks": {
+    "title": "檢查",
+    "note": "所有檢查都獲得確認後，任務才算完成。Aegis 的審查是另外的。",
+    "none": "沒有檢查。",
+    "badge": "檢查 {confirmed}/{total}",
+    "refused": "未移到完成：{total} 項檢查中只有 {confirmed} 項獲得確認。",
+    "checkNow": "立即檢查",
+    "checking": "檢查中...",
+    "add": "新增檢查",
+    "remove": "移除",
+    "earlier": "先前的結果",
+    "loadFailed": "無法載入檢查。",
+    "saveFailed": "操作失敗，請再試一次。",
+    "result": {
+      "confirmed": "已確認",
+      "contradicted": "與事實不符",
+      "unchecked": "無法檢查",
+      "waiting": "未檢查"
+    },
+    "kind": {
+      "pr_merged": "拉取請求已合併",
+      "issue_closed": "議題已關閉",
+      "checks_passed": "拉取請求的檢查已通過",
+      "page_loads": "網頁可以開啟",
+      "file_exists": "檔案存在"
+    },
+    "label": {
+      "pr_merged": "拉取請求 {target} 已合併",
+      "issue_closed": "議題 {target} 已關閉",
+      "checks_passed": "拉取請求 {target} 的檢查已通過",
+      "page_loads": "{url} 可以開啟",
+      "page_text": "{url} 可以開啟並包含「{text}」",
+      "file_exists": "檔案 {path} 存在"
+    },
+    "field": {
+      "kind": "檢查類型",
+      "repo": "儲存庫（owner/name）",
+      "number": "編號",
+      "url": "網址（https）",
+      "text": "頁面包含的文字（選填）",
+      "path": "完整檔案路徑"
+    }
   }
 }

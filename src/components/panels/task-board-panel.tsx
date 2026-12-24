@@ -16,6 +16,7 @@ import { AgentAvatar } from '@/components/ui/agent-avatar'
 import { MarkdownRenderer } from '@/components/markdown-renderer'
 import { Button } from '@/components/ui/button'
 import { ProjectManagerModal } from '@/components/modals/project-manager-modal'
+import { TaskChecksBadge, TaskChecksSection, useChecksRefusal } from '@/components/panels/task-checks-section'
 import { SessionMessage, shouldShowTimestamp, type SessionTranscriptMessage } from '@/components/chat/session-message'
 
 const log = createClientLogger('TaskBoard')
@@ -338,7 +339,7 @@ function MentionTextarea({
 
 type DunkPhase = 'idle' | 'success' | 'error' | 'dismissing'
 
-function DunkItButton({ taskId, onDunked }: { taskId: number; onDunked: (id: number) => void }) {
+function DunkItButton({ taskId, onDunked, onRefused }: { taskId: number; onDunked: (id: number) => void; onRefused: (body: unknown) => void }) {
   const t = useTranslations('taskBoard')
   const [phase, setPhase] = useState<DunkPhase>('idle')
 
@@ -355,7 +356,8 @@ function DunkItButton({ taskId, onDunked }: { taskId: number; onDunked: (id: num
         setPhase('dismissing')
         setTimeout(() => onDunked(taskId), 400)
       }, 600)
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError) onRefused(err.payload)
       setPhase('error')
       setTimeout(() => setPhase('idle'), 1500)
     }
@@ -407,6 +409,8 @@ export function TaskBoardPanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [aegisMap, setAegisMap] = useState<Record<number, boolean>>({})
+  const [checkCounts, setCheckCounts] = useState<Record<number, { total: number; confirmed: number }>>({})
+  const checksRefusal = useChecksRefusal()
   const [draggedTask, setDraggedTask] = useState<Task | null>(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showProjectManager, setShowProjectManager] = useState(false)
@@ -447,6 +451,13 @@ export function TaskBoardPanel() {
     aegisApproved: Boolean(aegisMap[t.id])
   }))
 
+  const loadCheckCounts = useCallback((taskIds: number[]) => {
+    if (taskIds.length === 0) return
+    apiFetch<{ counts?: Record<number, { total: number; confirmed: number }> }>(`/api/tasks/checks?taskIds=${taskIds.join(',')}`)
+      .then(data => setCheckCounts(data?.counts ?? {}))
+      .catch(() => setCheckCounts({}))
+  }, [])
+
   // Fetch tasks, agents, and projects
   const fetchData = useCallback(async () => {
     try {
@@ -482,6 +493,8 @@ export function TaskBoardPanel() {
       setAgents(agentsData.agents || [])
       setProjects(projectsData.projects || [])
 
+      loadCheckCounts(taskIds)
+
       if (taskIds.length > 0) {
         apiFetch<{ latest?: Record<string, { reviewer?: string; status?: string }> }>(`/api/quality-review?taskIds=${taskIds.join(',')}`)
           .then((reviewData) => {
@@ -505,7 +518,7 @@ export function TaskBoardPanel() {
     } finally {
       setLoading(false)
     }
-  }, [projectFilter, storeSetTasks])
+  }, [projectFilter, storeSetTasks, loadCheckCounts])
 
   useEffect(() => {
     fetchData()
@@ -636,7 +649,8 @@ export function TaskBoardPanel() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}))
-        throw new Error(data.error || 'Failed to update task status')
+        loadCheckCounts(storeTasks.map(task => task.id))
+        throw new Error(checksRefusal(data) || data.error || 'Failed to update task status')
       }
     } catch (err) {
       // Revert optimistic update via Zustand store
@@ -1042,6 +1056,7 @@ export function TaskBoardPanel() {
                               PR #{task.github_pr_number}
                             </a>
                           )}
+                          {checkCounts[task.id] && <TaskChecksBadge count={checkCounts[task.id]} />}
                           {task.aegisApproved && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
                               Aegis
@@ -1085,7 +1100,15 @@ export function TaskBoardPanel() {
                         </span>
                       )}
                       {task.status !== 'done' && (
-                        <DunkItButton taskId={task.id} onDunked={() => fetchData()} />
+                        <DunkItButton
+                          taskId={task.id}
+                          onDunked={() => fetchData()}
+                          onRefused={body => {
+                            const message = checksRefusal(body)
+                            if (message) setError(message)
+                            loadCheckCounts(storeTasks.map(task => task.id))
+                          }}
+                        />
                       )}
                       <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
                         task.priority === 'critical' ? 'bg-red-500/20 text-red-400' :
@@ -1239,6 +1262,7 @@ function TaskDetailModal({
   const mentionTargets = useMentionTargets()
   const [activeTab, setActiveTab] = useState<'details' | 'comments' | 'quality' | 'session'>('details')
   const [reviewer, setReviewer] = useState('aegis')
+  const checksRefusal = useChecksRefusal()
 
   const fetchReviews = useCallback(async () => {
     try {
@@ -1354,6 +1378,8 @@ function TaskDetailModal({
       setReviewNotes('')
       await fetchReviews()
       onUpdate()
+      // The review is saved, but the task's own checks kept it from moving.
+      setReviewError(checksRefusal(data.refusal))
     } catch (error) {
       setReviewError('Failed to submit review')
     }
@@ -1689,6 +1715,8 @@ function TaskDetailModal({
                   </div>
                 </div>
               )}
+
+              <TaskChecksSection taskId={task.id} onChanged={onUpdate} />
 
               {/* Agent session */}
               {task.metadata?.dispatch_session_id && (
@@ -2373,6 +2401,8 @@ function EditTaskModal({
   onUpdated: () => void
 }) {
   const t = useTranslations('taskBoard')
+  const checksRefusal = useChecksRefusal()
+  const [refused, setRefused] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     title: task.title,
     description: task.description || '',
@@ -2416,6 +2446,7 @@ function EditTaskModal({
 
       if (!response.ok) {
         const errorData = await response.json()
+        setRefused(checksRefusal(errorData))
         const errorMsg = errorData.details ? errorData.details.join(', ') : errorData.error
         throw new Error(errorMsg)
       }
@@ -2433,6 +2464,7 @@ function EditTaskModal({
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-task-title" className="bg-card border border-border rounded-lg max-w-md w-full">
         <form onSubmit={handleSubmit} className="p-6">
           <h3 id="edit-task-title" className="text-xl font-bold text-foreground mb-4">{t('editTask')}</h3>
+          {refused && <p role="alert" className="text-sm text-red-400 mb-3">{refused}</p>}
 
           <div className="space-y-4">
             <div>

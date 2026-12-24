@@ -2568,5 +2568,48 @@
     "running": "上次刷新时正在工作",
     "notRunning": "上次刷新时未在工作",
     "history": "之前的工作"
+  },
+  "taskChecks": {
+    "title": "检查",
+    "note": "所有检查都得到确认后，任务才算完成。Aegis 的评审是另外的。",
+    "none": "没有检查。",
+    "badge": "检查 {confirmed}/{total}",
+    "refused": "未移到完成：{total} 项检查中只有 {confirmed} 项得到确认。",
+    "checkNow": "立即检查",
+    "checking": "检查中...",
+    "add": "添加检查",
+    "remove": "移除",
+    "earlier": "以前的结果",
+    "loadFailed": "无法加载检查。",
+    "saveFailed": "操作失败，请重试。",
+    "result": {
+      "confirmed": "已确认",
+      "contradicted": "与事实不符",
+      "unchecked": "无法检查",
+      "waiting": "未检查"
+    },
+    "kind": {
+      "pr_merged": "拉取请求已合并",
+      "issue_closed": "议题已关闭",
+      "checks_passed": "拉取请求的检查已通过",
+      "page_loads": "网页可以打开",
+      "file_exists": "文件存在"
+    },
+    "label": {
+      "pr_merged": "拉取请求 {target} 已合并",
+      "issue_closed": "议题 {target} 已关闭",
+      "checks_passed": "拉取请求 {target} 的检查已通过",
+      "page_loads": "{url} 可以打开",
+      "page_text": "{url} 可以打开并包含“{text}”",
+      "file_exists": "文件 {path} 存在"
+    },
+    "field": {
+      "kind": "检查类型",
+      "repo": "仓库（owner/name）",
+      "number": "编号",
+      "url": "地址（https）",
+      "text": "页面包含的文字（可选）",
+      "path": "完整文件路径"
+    }
   }
 }

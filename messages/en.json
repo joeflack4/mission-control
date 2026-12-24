@@ -2568,5 +2568,48 @@
     "running": "Working at the last refresh",
     "notRunning": "Not working at the last refresh",
     "history": "Earlier work"
+  },
+  "taskChecks": {
+    "title": "Checks",
+    "note": "The task can't be done until all its checks are confirmed. The Aegis review is separate.",
+    "none": "No checks.",
+    "badge": "{confirmed} of {total} checks",
+    "refused": "Not moved to done: {confirmed} of {total} checks are confirmed.",
+    "checkNow": "Check now",
+    "checking": "Checking...",
+    "add": "Add check",
+    "remove": "Remove",
+    "earlier": "Earlier results",
+    "loadFailed": "Could not load the checks.",
+    "saveFailed": "That did not work. Try again.",
+    "result": {
+      "confirmed": "Confirmed",
+      "contradicted": "Contradicted",
+      "unchecked": "Couldn't check",
+      "waiting": "Not checked"
+    },
+    "kind": {
+      "pr_merged": "A pull request is merged",
+      "issue_closed": "An issue is closed",
+      "checks_passed": "The checks on a pull request passed",
+      "page_loads": "A web page loads",
+      "file_exists": "A file exists"
+    },
+    "label": {
+      "pr_merged": "Pull request {target} is merged",
+      "issue_closed": "Issue {target} is closed",
+      "checks_passed": "Checks passed on pull request {target}",
+      "page_loads": "{url} loads",
+      "page_text": "{url} loads and holds \"{text}\"",
+      "file_exists": "File {path} exists"
+    },
+    "field": {
+      "kind": "Kind of check",
+      "repo": "Repo (owner/name)",
+      "number": "Number",
+      "url": "Address (https)",
+      "text": "Text the page holds (optional)",
+      "path": "Full file path"
+    }
   }
 }

@@ -2568,5 +2568,48 @@
     "running": "Arbeitete beim letzten Aktualisieren",
     "notRunning": "Arbeitete beim letzten Aktualisieren nicht",
     "history": "Frühere Arbeit"
+  },
+  "taskChecks": {
+    "title": "Prüfungen",
+    "note": "Die Aufgabe ist erst erledigt, wenn alle Prüfungen bestätigt sind. Die Aegis-Bewertung ist davon getrennt.",
+    "none": "Keine Prüfungen.",
+    "badge": "{confirmed} von {total} Prüfungen",
+    "refused": "Nicht auf erledigt gesetzt: {confirmed} von {total} Prüfungen sind bestätigt.",
+    "checkNow": "Jetzt prüfen",
+    "checking": "Wird geprüft...",
+    "add": "Prüfung hinzufügen",
+    "remove": "Entfernen",
+    "earlier": "Frühere Ergebnisse",
+    "loadFailed": "Die Prüfungen konnten nicht geladen werden.",
+    "saveFailed": "Das hat nicht geklappt. Versuche es erneut.",
+    "result": {
+      "confirmed": "Bestätigt",
+      "contradicted": "Widerlegt",
+      "unchecked": "Nicht prüfbar",
+      "waiting": "Nicht geprüft"
+    },
+    "kind": {
+      "pr_merged": "Ein Pull Request ist gemergt",
+      "issue_closed": "Ein Issue ist geschlossen",
+      "checks_passed": "Die Checks eines Pull Requests waren erfolgreich",
+      "page_loads": "Eine Webseite lädt",
+      "file_exists": "Eine Datei existiert"
+    },
+    "label": {
+      "pr_merged": "Pull Request {target} ist gemergt",
+      "issue_closed": "Issue {target} ist geschlossen",
+      "checks_passed": "Checks von Pull Request {target} erfolgreich",
+      "page_loads": "{url} lädt",
+      "page_text": "{url} lädt und enthält \"{text}\"",
+      "file_exists": "Datei {path} existiert"
+    },
+    "field": {
+      "kind": "Art der Prüfung",
+      "repo": "Repo (owner/name)",
+      "number": "Nummer",
+      "url": "Adresse (https)",
+      "text": "Text auf der Seite (optional)",
+      "path": "Vollständiger Dateipfad"
+    }
   }
 }
