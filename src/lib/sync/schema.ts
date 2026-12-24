@@ -14,7 +14,7 @@ export const MAX_TITLE = 200
 export const MAX_REASON = 300
 export const MAX_DETAIL = 600
 export const MAX_LINK = 500
-/** What the Projects page may hold, so that one report can't grow without end. */
+/** What the Agent Tasks list may hold, so that one report can't grow without end. */
 export const PROJECT_LIMITS = { projects: 60, needs: 20, issues: 5, working: 30, machines: 10, agents: 10, issueText: 300, bytes: 400_000 } as const
 
 export const CLAIM_KINDS = [
