@@ -74,7 +74,7 @@ function ProjectCard({ project }: { project: Project }) {
             {project.needs.map((need, i) => (
               <li key={i} className="[overflow-wrap:anywhere]">
                 <p className="font-medium"><MaybeLink href={need.link}>{need.title}</MaybeLink></p>
-                {need.detail && <p className="text-muted-foreground">{need.detail}</p>}
+                {need.detail && <p className="text-foreground">{need.detail}</p>}
               </li>
             ))}
           </ul>

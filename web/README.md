@@ -127,6 +127,8 @@ Then run the "Web app" workflow on `main`. Open the app, sign in, add a computer
   seconds and uses Neon's data transfer allowance.
 - A full computer is refused new items, and its dashboard says so. Nothing is deleted by itself, and the app has no button
   for it: what a computer sent, a stolen key's included, is removed in Neon.
+- The Projects page shows the list of the computer that synced last. It comes from the project-needs skill on that computer,
+  which can read other computers too, each as of the time shown.
 - The rate limits start again when the app restarts.
 - Totals on the Computers page show once another page has loaded them.
 
