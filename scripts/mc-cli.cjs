@@ -127,7 +127,9 @@ function loadProfile(name) {
 function saveProfile(profile) {
   const p = profilePath(profile.name);
   ensureParentDir(p);
-  fs.writeFileSync(p, `${JSON.stringify(profile, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(p, `${JSON.stringify(profile, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  // The mode above only counts for a new file. A profile can hold a session.
+  fs.chmodSync(p, 0o600);
 }
 
 function mapStatusToExit(status) {
