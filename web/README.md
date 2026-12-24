@@ -130,8 +130,9 @@ node web/scripts/backup.ts --project PROJECT
 ```
 
 This writes a file to `~/.mission-control-web-backups` (folder and files for you only), reads the file back, says how many
-rows of each table it holds and keeps the newest 14. `--dir` and `--keep` change that; a cloud drive or a code repository
-is refused. The database address is read from Secret Manager and never shown. The file isn't encrypted by itself:
+rows of each table it holds and keeps the newest 14. `--dir` and `--keep` change that. A folder in a code repository, in
+iCloud Drive or in `~/Library/CloudStorage` is refused, but the script can't tell whether another one is copied to a cloud,
+such as Documents. The database address is read from Secret Manager and never shown. The file isn't encrypted by itself:
 FileVault on the Mac does that.
 
 A database with no computers gives no file and an error. Older backups are not removed when the new one holds no sessions
@@ -144,7 +145,7 @@ node web/scripts/restore.ts ~/.mission-control-web-backups/mission-control-web-D
 ```
 
 It asks for the address of that database without showing it, and compares the row counts afterwards. The address needs a
-host, a user and a database name. It refuses a database that has data. A failed restore changes nothing. Restore only
+host, a user and a database name. It refuses a database that has data. A restore changes everything or nothing. Restore only
 files that the backup script made.
 
 `--replace` replaces what is in a database of this app. It shows the host, the database name and the rows there now, and
