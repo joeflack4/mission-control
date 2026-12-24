@@ -8,7 +8,8 @@ import { createHash } from 'node:crypto'
 import { getDatabase } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { collectItems, type SyncItems } from './collect'
-import { MAX_ITEMS, SYNC_VERSION, type Update } from './schema'
+import { projectsToSend } from '@/lib/project-needs'
+import { MAX_ITEMS, SYNC_VERSION, type ProjectNeeds, type Update } from './schema'
 import { loadSecrets, type SyncSecrets } from './secrets'
 import {
   readAddress, readGeneration, readInterval, readLastSync, writeState,
@@ -56,9 +57,23 @@ function toBody(batch: Pending[]): Update {
   return { version: SYNC_VERSION, sessions: list('sessions'), responses: list('responses'), claims: list('claims') } as Update
 }
 
+/** The projects' list when the other copy has another one, with its hash. It is one row, sent whole. */
+async function changedProjects(): Promise<{ projects: ProjectNeeds | null; hash: string } | null> {
+  const projects = await projectsToSend()
+  // Couldn't be read just now: say nothing, so the other copy keeps what it has.
+  if (projects === undefined) return null
+  const sent = getDatabase().prepare("SELECT hash FROM sync_sent WHERE kind = 'projects'").get() as { hash: string } | undefined
+  // Nothing to take back from a copy that never had one.
+  if (projects === null && !sent) return null
+  const hash = hashOf(projects)
+  return sent?.hash === hash ? null : { projects, hash }
+}
+
 export interface Preview {
   address: string
   counts: Record<Kind, { waiting: number; all: number }>
+  /** Whether the list for the Projects page would be sent. */
+  projects: boolean
   /** The first few items of the next request, exactly as they would be sent. */
   sample: Update
 }
@@ -67,9 +82,15 @@ export interface Preview {
 export async function previewSync(): Promise<Preview> {
   const items = await collectItems()
   const pending = changed(items)
+  const projects = await changedProjects()
   const sample = toBody(KINDS.flatMap(kind => pending.filter(p => p.kind === kind).slice(0, SAMPLE_PER_LIST)))
   const count = (kind: Kind) => ({ waiting: pending.filter(p => p.kind === kind).length, all: items[kind].length })
-  return { address: readAddress(), counts: { sessions: count('sessions'), responses: count('responses'), claims: count('claims') }, sample }
+  return {
+    address: readAddress(),
+    counts: { sessions: count('sessions'), responses: count('responses'), claims: count('claims') },
+    projects: projects !== null,
+    sample: projects ? { ...sample, projects: projects.projects } : sample,
+  }
 }
 
 export interface SyncOptions {
@@ -142,8 +163,10 @@ async function run(options: SyncOptions): Promise<LastSync> {
     if (!address || !secrets.key) throw new SyncError('not_set_up')
 
     let pending: Pending[]
+    let projects: Awaited<ReturnType<typeof changedProjects>>
     try {
       pending = changed(await collectItems())
+      projects = await changedProjects()
     } catch (err) {
       logger.error({ err }, 'Sync could not read the local data')
       throw new SyncError('local')
@@ -156,10 +179,12 @@ async function run(options: SyncOptions): Promise<LastSync> {
     for (let start = 0; start === 0 || start < pending.length; start += size) {
       if (!stillCurrent()) throw new SyncError('settings_changed')
       const batch = pending.slice(start, start + size)
-      await post(address, secrets, toBody(batch), options)
+      const first = start === 0 ? projects : null
+      await post(address, secrets, first ? { ...toBody(batch), projects: first.projects } : toBody(batch), options)
       db.transaction(() => {
         if (!stillCurrent()) return
         for (const { kind, item, hash } of batch) remember.run(kind, item.id, hash)
+        if (first) remember.run('projects', 'projects', first.hash)
       })()
       accepted += batch.length
     }

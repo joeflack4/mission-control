@@ -263,6 +263,10 @@ export function ComputersPanel() {
           <h3 className="text-sm font-semibold text-foreground">{t('neverTitle')}</h3>
           <p className="text-sm text-muted-foreground">{t('neverText')}</p>
         </div>
+        <div className="sm:col-span-2">
+          <h3 className="text-sm font-semibold text-foreground">{t('projectsTitle')}</h3>
+          <p className="text-sm text-muted-foreground">{t('projectsText')}</p>
+        </div>
       </section>
     </div>
   )

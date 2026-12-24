@@ -3035,7 +3035,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "version": {
-                    "const": 2
+                    "const": 3
                   },
                   "responses": {
                     "type": "array",
@@ -3198,6 +3198,217 @@
                         "unread"
                       ]
                     }
+                  },
+                  "projects": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "machines": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "at"
+                          ]
+                        }
+                      },
+                      "toReview": {
+                        "type": "integer"
+                      },
+                      "projects": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "main": {
+                              "type": "boolean"
+                            },
+                            "link": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "needs": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "detail": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "link": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "detail",
+                                  "link"
+                                ]
+                              }
+                            },
+                            "issuesForYou": {
+                              "type": "array",
+                              "maxItems": 5,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "ref": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "link": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "priority": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "ref",
+                                  "title",
+                                  "link",
+                                  "priority"
+                                ]
+                              }
+                            },
+                            "issuesForAgents": {
+                              "type": "array",
+                              "maxItems": 5,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "ref": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "link": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "priority": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "ref",
+                                  "title",
+                                  "link",
+                                  "priority"
+                                ]
+                              }
+                            },
+                            "working": {
+                              "type": "array",
+                              "maxItems": 30,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "machine": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "machine"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "main",
+                            "link",
+                            "needs",
+                            "issuesForYou",
+                            "issuesForAgents",
+                            "working"
+                          ]
+                        }
+                      },
+                      "working": {
+                        "type": "array",
+                        "maxItems": 30,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "machine": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "machine"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "machines",
+                      "toReview",
+                      "projects",
+                      "working"
+                    ],
+                    "description": "What each project needs from its owner. Left out: no change. Null: no such list any more. Only the web app keeps it."
                   },
                   "claims": {
                     "type": "array",
@@ -3988,6 +4199,54 @@
           },
           "500": {
             "description": "Scan failed"
+          }
+        }
+      }
+    },
+    "/api/claude/projects": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "What each project needs from its owner, its issues in two sets, and the agents running now",
+        "description": "Read with the project-needs skill for Claude Code on this computer. Without it, `installed` is false.",
+        "operationId": "getProjectNeeds",
+        "responses": {
+          "200": {
+            "description": "The report, or that the skill is not installed"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "The skill failed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "The same, after asking GitHub for the issues again",
+        "operationId": "refreshProjectNeeds",
+        "responses": {
+          "200": {
+            "description": "The report, or that the skill is not installed"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "The skill failed"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         }
       }

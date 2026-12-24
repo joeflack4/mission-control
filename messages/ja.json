@@ -116,7 +116,8 @@
     "collapseSidebar": "サイドバーを折りたたむ",
     "expandSidebar": "サイドバーを展開",
     "more": "その他",
-    "logout": "ログアウト"
+    "logout": "ログアウト",
+    "projectNeeds": "プロジェクト"
   },
   "settings": {
     "language": "言語",
@@ -2508,6 +2509,31 @@
     "sentTitle": "送るもの",
     "sentText": "セッションの ID とタイトル、末尾のフォルダ名、モデル、状態、時刻。応答ごとに ID、セッション、時刻、モデル、トークン数、料金条件、スキル名、定期タスク名。主張ごとに ID、セッション、種類、結果、時刻、理由、GitHub リンク、「主張ではない」の指定。",
     "neverTitle": "送らないもの",
-    "neverText": "プロンプト、返信、コマンド、ファイル内容、主張の文、完全なパス、ユーザー名、環境変数、キー、パスワード。セッションのタイトルは送信されるため、個人情報を含めないでください。"
+    "neverText": "プロンプト、返信、コマンド、ファイル内容、主張の文、完全なパス、ユーザー名、環境変数、キー、パスワード。セッションのタイトルは送信されるため、個人情報を含めないでください。",
+    "projectsTitle": "プロジェクトページ用に送信",
+    "projectsText": "project-needs スキルがある場合: プロジェクト名とリンク、各プロジェクトがあなたに求めていること、主な Issue、実行中のエージェントのタイトル。あなたに求めていることは、会話をもとに Claude が 1〜2 文で書きます。",
+    "projectsWaiting": "プロジェクトページ: 送信予定",
+    "projectsSame": "プロジェクトページ: 変更なし"
+  },
+  "projectNeeds": {
+    "title": "プロジェクト",
+    "subtitle": "各プロジェクトがあなたに求めていること、エージェントだけでできること、いま実行中のもの。",
+    "loading": "読み込み中...",
+    "loadFailed": "読み込めませんでした。",
+    "forbidden": "このワークスペースではこのページを利用できません。",
+    "retry": "再試行",
+    "refresh": "更新",
+    "refreshing": "更新中...",
+    "notInstalled": "このページには、このコンピューターのスキルフォルダーに Claude Code の project-needs スキルが必要です。",
+    "summary": "{needs, plural, =0 {あなたを待っているものはありません} other {あなたの対応が必要: # 件}}、{running, plural, =0 {実行中のエージェントなし} other {実行中のエージェント: # 件}}",
+    "lastRead": "最終読み取り:",
+    "toReview": "{count, plural, other {# 件のエージェント}}に、この一覧にまだない新しい発言があります。Claude Code で /project-needs を実行すると更新されます。",
+    "needsYou": "あなたの対応が必要",
+    "nothingWaiting": "記録された未対応の項目はありません。",
+    "issuesForYou": "あなたが必要な Issue",
+    "issuesForAgents": "エージェントだけでできる Issue",
+    "noIssues": "なし。",
+    "workingNow": "実行中 ({count})",
+    "noProject": "プロジェクトなし"
   }
 }

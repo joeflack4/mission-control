@@ -116,7 +116,8 @@
     "collapseSidebar": "折叠侧边栏",
     "expandSidebar": "展开侧边栏",
     "more": "更多",
-    "logout": "登出"
+    "logout": "登出",
+    "projectNeeds": "项目"
   },
   "settings": {
     "language": "语言",
@@ -2508,6 +2509,31 @@
     "sentTitle": "会发送",
     "sentText": "会话 ID 和标题、末级文件夹名、模型、状态和时间。每个响应：ID、会话、时间、模型、token 数、计价参数、技能和定时任务名称。每条声明：ID、会话、类型、结果、时间、原因、GitHub 链接以及是否标记为“不是声明”。",
     "neverTitle": "从不发送",
-    "neverText": "提示词、回复、命令、文件内容、声明原句、完整路径、用户名、环境变量、密钥和密码。会话标题会发送，请勿在标题中写入隐私信息。"
+    "neverText": "提示词、回复、命令、文件内容、声明原句、完整路径、用户名、环境变量、密钥和密码。会话标题会发送，请勿在标题中写入隐私信息。",
+    "projectsTitle": "为“项目”页面发送的内容",
+    "projectsText": "如果装有 project-needs 技能：项目名称和链接、每个项目需要你做什么、主要 issue，以及运行中代理的标题。项目需要你做什么由 Claude 根据你的对话写成一两句话。",
+    "projectsWaiting": "“项目”页面：待发送",
+    "projectsSame": "“项目”页面：无新内容"
+  },
+  "projectNeeds": {
+    "title": "项目",
+    "subtitle": "每个项目需要你做什么、代理可以自行完成什么，以及当前正在运行什么。",
+    "loading": "加载中...",
+    "loadFailed": "无法加载。",
+    "forbidden": "此工作区无法使用该页面。",
+    "retry": "重试",
+    "refresh": "刷新",
+    "refreshing": "正在刷新...",
+    "notInstalled": "此页面需要在本机的技能文件夹中安装 Claude Code 的 project-needs 技能。",
+    "summary": "{needs, plural, =0 {没有事项在等你} other {# 件事需要你}}，{running, plural, =0 {当前没有代理在工作} other {# 个代理正在工作}}",
+    "lastRead": "上次读取：",
+    "toReview": "{count, plural, other {# 个代理}}有尚未列入此列表的新内容。在 Claude Code 中运行 /project-needs 即可更新。",
+    "needsYou": "需要你",
+    "nothingWaiting": "没有已记录的事项在等你。",
+    "issuesForYou": "需要你的 issue",
+    "issuesForAgents": "代理可自行完成的 issue",
+    "noIssues": "无。",
+    "workingNow": "正在工作 ({count})",
+    "noProject": "无项目"
   }
 }

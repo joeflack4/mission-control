@@ -5,7 +5,7 @@
  * It has invented skills for the cost-per-skill view (one under an old and a new name)
  * and one scheduled task.
  *
- *   node scripts/demo/make-claude-home.mjs <outDir> [--variant b] [--bulk <responses>]
+ *   node scripts/demo/make-claude-home.mjs <outDir> [--variant b] [--projects] [--bulk <responses>]
  *   MC_CLAUDE_HOME=<outDir> pnpm dev
  *
  * Everything in it is invented, including the `demo-lab` repos that some replies claim
@@ -16,6 +16,8 @@
  *
  * --variant b writes a second made-up computer: other IDs, projects, titles and sizes,
  * so that two demo homes can be added together (for testing sync).
+ * --projects adds a stand-in for the project-needs skill, whose answer is invented too (for
+ * the Projects page).
  * --bulk adds one long session with that many small responses, to fill several batches.
  */
 
@@ -37,9 +39,11 @@ const option = (name) => {
 const variant = option('--variant')
 const bulk = Number(option('--bulk') ?? 0)
 const SECOND = variant === 'b'
+const projectsAt = args.indexOf('--projects')
+if (projectsAt >= 0) args.splice(projectsAt, 1)
 const out = args[0]
 if (!out) {
-  console.error('usage: node scripts/demo/make-claude-home.mjs <outDir> [--variant b] [--bulk <responses>]')
+  console.error('usage: node scripts/demo/make-claude-home.mjs <outDir> [--variant b] [--projects] [--bulk <responses>]')
   process.exit(1)
 }
 const home = path.resolve(out)
@@ -356,6 +360,40 @@ if (bulk > 0) {
   main.user(5 * 1440, 'Check every past result.')
   for (let i = bulk; i > 0; i--) main.reply(4 * 1440 + i / 10, HAIKU, 2_000, 50, 'Checked one more.')
   writeFile(path.join(projectDir('chess-club'), `${sessionId}.jsonl`), jsonl(main.lines), main.lastAt())
+}
+
+if (projectsAt >= 0) {
+  const board = 'https://github.com/orgs/demo-lab/projects/1'
+  const issue = (repo, number, title, priority) => ({
+    repo: `demo-lab/${repo}`, ref: `demo-lab/${repo}#${number}`, number, title, url: `https://github.com/demo-lab/${repo}/issues/${number}`, priority, body: 'Not shown',
+  })
+  const at = title => ({ id: 'local_demo', title, machine: 'laptop', status: '', running: 1 })
+  const project = (name, main, parts) => ({ slug: name.toLowerCase(), name, main, repo: null, board, needs: [], agents: [], issues_joe: [], issues_agents: [], ...parts })
+  const report = {
+    projects: [
+      project('Tide Tables', true, {
+        needs: [
+          { id: 1, title: 'Choose a map provider', detail: 'Provider A is free up to 10,000 views a month. Provider B has better offline maps. The agent suggests A.', link: 'https://github.com/demo-lab/tide-tables/issues/14' },
+          { id: 2, title: 'Approve the new icon', detail: null, link: null },
+        ],
+        issues_joe: [issue('tide-tables', 14, 'Pick a map provider', 'high'), issue('tide-tables', 21, 'Record a voice-over for the tour', 'low')],
+        issues_agents: [issue('tide-tables', 17, 'Cache tide charts for a week', 'high'), issue('tide-tables', 19, 'Show times in the harbour\u2019s own time zone', 'mid'), issue('tide-tables', 23, 'Tests for leap days', 'low')],
+        agents: [at('Tide chart cache'), at('Harbour time zones'), { ...at('Old spike'), running: 0 }],
+      }),
+      project('Recipe Box', true, {
+        issues_joe: [issue('recipe-box', 9, 'Decide whether recipes can be shared', 'mid')],
+        issues_agents: [issue('recipe-box', 12, 'Find plurals in search', 'mid')],
+        agents: [at('Recipe search: full-text spike')],
+      }),
+      project('Chess Club', true, { issues_agents: [issue('chess-club', 8, 'Print the pairings on one page', 'low')] }),
+      project('Bike Log', false, {}),
+    ],
+    unmapped: [at('Weekend reading list')],
+    scanned: { laptop: Math.floor(NOW / 1000), desktop: Math.floor(NOW / 1000) - 5400 },
+    to_review: 2,
+  }
+  writeFile(path.join(home, 'skills/project-needs/needs.py'),
+    `import sys\nif sys.argv[1:] == ["report", "--json"]:\n    print(${JSON.stringify(JSON.stringify(report))})\n`, NOW)
 }
 
 console.log(`Demo Claude home written to ${home}`)

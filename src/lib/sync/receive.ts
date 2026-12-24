@@ -60,6 +60,7 @@ export function cancelKey(id: number): boolean {
  * Store one checked update, all or nothing. Every item has its own ID: sending it again
  * changes nothing, a newer version from the same computer replaces the old one, and the
  * computer that sent an item first is the only one that can change it.
+ * `projects` is for the web app only; this copy doesn't show or keep it.
  */
 export function storeUpdate(computerId: number, update: Update): void {
   const db = getDatabase()

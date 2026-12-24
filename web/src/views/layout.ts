@@ -14,6 +14,7 @@ export interface ComputerState {
 
 export const PAGES = [
   ['/', 'Now'],
+  ['/projects', 'Projects'],
   ['/cost', 'Cost'],
   ['/skills', 'Skills'],
   ['/claims', 'Claims'],

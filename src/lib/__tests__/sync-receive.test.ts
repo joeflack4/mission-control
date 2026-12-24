@@ -59,7 +59,7 @@ const claim = (id = 'c1', extra: object = {}) => ({
   evidenceUrl: 'https://github.com/demo-lab/app/pull/1', dismissed: false, ...extra,
 })
 const body = (parts: { responses?: unknown[]; sessions?: unknown[]; claims?: unknown[] } & Record<string, unknown> = {}) =>
-  ({ version: 2, responses: [], sessions: [], claims: [], ...parts })
+  ({ version: 3, responses: [], sessions: [], claims: [], ...parts })
 
 const send = (key: string | null, payload: unknown, headers: Record<string, string> = {}) =>
   updates.POST(new NextRequest('http://127.0.0.1/api/sync/updates', {
@@ -85,7 +85,7 @@ describe('what is accepted', () => {
     const { key } = add()
     const res = await send(key, body({ responses: [response('m1')], sessions: [session()], claims: [claim()] }))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, version: 2, received: { responses: 1, sessions: 1, claims: 1 } })
+    expect(await res.json()).toEqual({ ok: true, version: 3, received: { responses: 1, sessions: 1, claims: 1 } })
     expect(receive.listComputers().total).toMatchObject({ sessions: 1, claimsConfirmed: 1, claimsTotal: 1 })
   })
 
@@ -107,8 +107,8 @@ describe('what is accepted', () => {
   it.each([
     ['another top-level field', body({ computer: 'x' })],
     ['a field inside usage', body({ responses: [response('m1', { usage: { ...usage, prompt: 'x' } })] })],
-    ['another version', { ...body(), version: 3 }],
-    ['a missing list', { version: 2, responses: [], sessions: [] }],
+    ['another version', { ...body(), version: 4 }],
+    ['a missing list', { version: 3, responses: [], sessions: [] }],
     ['a missing field', body({ sessions: [{ id: 's1' }] })],
     ['a number sent as text', body({ responses: [response('m1', { at: '5' })] })],
     ['negative tokens', body({ responses: [response('m1', { usage: { ...usage, input: -1 } })] })],

@@ -176,7 +176,7 @@ describe('sender to receiver', () => {
 
   it.each([
     ['a receiver on an older version', 400, '{"error":"The update was refused","field":"version"}', 'other_version'],
-    ['a receiver on a newer version', 200, '{"ok":true,"version":3}', 'other_version'],
+    ['a receiver on a newer version', 200, '{"ok":true,"version":4}', 'other_version'],
     ['a receiver with no room left', 507, '{"error":"full","code":"storage_full"}', 'storage_full'],
   ])('names the problem with %s', async (_what, status, text, code) => {
     demoHome()
@@ -237,6 +237,41 @@ describe('sender to receiver', () => {
     await send.runSync()
     const [update] = arrived.map(a => JSON.parse(a.body))
     expect(update.responses.slice(0, 3)).toEqual(preview.sample.responses)
+  })
+
+  it('sends the projects once, again when they change, and takes them back when the skill is gone', async () => {
+    demoHome('--projects')
+    vi.stubEnv('PROJECT_NEEDS_MACHINE', 'laptop')
+    const sentProjects = () => arrived.splice(0).map(a => JSON.parse(a.body).projects)
+    const preview = await send.previewSync()
+    expect(preview.projects).toBe(true)
+
+    expect((await send.runSync({ batchSize: 40 }))!.lastError).toBeNull()
+    const [first, ...rest] = sentProjects()
+    expect(first).toEqual(preview.sample.projects)
+    expect(first.projects.map((p: { name: string }) => p.name)).toEqual(['Tide Tables', 'Recipe Box', 'Chess Club', 'Bike Log'])
+    // This computer's own time would make every sync look like a change.
+    expect(first.machines).toEqual([{ name: 'laptop', at: null }, { name: 'desktop', at: expect.any(Number) }])
+    expect(rest.length).toBeGreaterThan(0)
+    expect(rest.every(p => p === undefined)).toBe(true)
+
+    await send.runSync()
+    expect(sentProjects()).toEqual([undefined])
+
+    const script = path.join(home, 'skills/project-needs/needs.py')
+    fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace('Approve the new icon', 'Approve the second icon'))
+    await send.runSync()
+    expect(sentProjects()[0].projects[0].needs[1].title).toBe('Approve the second icon')
+
+    // A skill that fails says nothing, so what the other copy has stays. The rest still goes.
+    fs.writeFileSync(script, 'raise SystemExit(3)')
+    expect((await send.runSync())!.lastError).toBeNull()
+    expect(sentProjects()).toEqual([undefined])
+
+    fs.rmSync(script)
+    await send.runSync()
+    await send.runSync()
+    expect(sentProjects()).toEqual([null, undefined])
   })
 
   it('sends the service token with the key, and keeps both out of the database', async () => {

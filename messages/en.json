@@ -116,7 +116,8 @@
     },
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "more": "More"
+    "more": "More",
+    "projectNeeds": "Projects"
   },
   "settings": {
     "language": "Language",
@@ -2508,6 +2509,31 @@
     "sentTitle": "Sent",
     "sentText": "Session IDs and titles, the last folder name, model, status and times. For each response: its ID, session, time, model, token counts, price settings, skill and scheduled task name. For claims: ID, session, kind, result, time, reason, GitHub link and whether you marked it \"Not a claim\".",
     "neverTitle": "Never sent",
-    "neverText": "Prompts, replies, commands, file contents, the sentence of a claim, full paths, user names, environment values, keys and passwords. A title you or Claude Code gave a session is sent, so keep private details out of titles."
+    "neverText": "Prompts, replies, commands, file contents, the sentence of a claim, full paths, user names, environment values, keys and passwords. A title you or Claude Code gave a session is sent, so keep private details out of titles.",
+    "projectsTitle": "Sent for the Projects page",
+    "projectsText": "If you have the project-needs skill: project names and links, what each project needs from you, its top issues, and the titles of running agents. Claude writes what a project needs from you in a sentence or two, based on your conversations.",
+    "projectsWaiting": "Projects page: to send",
+    "projectsSame": "Projects page: nothing new"
+  },
+  "projectNeeds": {
+    "title": "Projects",
+    "subtitle": "What each project needs from you, what agents can do on their own, and what is running now.",
+    "loading": "Loading...",
+    "loadFailed": "Could not load.",
+    "forbidden": "This page is not available in this workspace.",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "notInstalled": "This page needs the project-needs skill for Claude Code in the skills folder on this computer.",
+    "summary": "{needs, plural, =0 {Nothing is waiting for you} one {# thing needs you} other {# things need you}}, {running, plural, =0 {no agents working now} one {# agent working now} other {# agents working now}}",
+    "lastRead": "Last read:",
+    "toReview": "{count, plural, one {# agent has} other {# agents have}} said something new that is not in this list yet. Run /project-needs in Claude Code to update it.",
+    "needsYou": "Needs you",
+    "nothingWaiting": "Nothing written down is waiting for you.",
+    "issuesForYou": "Issues that need you",
+    "issuesForAgents": "Issues agents can do on their own",
+    "noIssues": "None.",
+    "workingNow": "Working now ({count})",
+    "noProject": "No project"
   }
 }

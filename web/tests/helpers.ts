@@ -174,4 +174,16 @@ export const claim = (id = 'c1', extra: object = {}) => ({
   id, sessionId: 's1', kind: 'pr_merged', result: 'confirmed', claimedAt: Date.now(), reason: 'Merged.',
   evidenceUrl: 'https://github.com/demo-lab/app/pull/1', dismissed: false, ...extra,
 })
-export const body = (parts: object = {}) => ({ version: 2, responses: [], sessions: [], claims: [], ...parts })
+export const projectNeeds = (extra: object = {}, project: object = {}) => ({
+  machines: [{ name: 'laptop', at: null }, { name: 'desktop', at: Date.now() - 5_400_000 }], toReview: 0,
+  projects: [{
+    name: 'Tide Tables', main: true, link: 'https://github.com/demo-lab/tide-tables',
+    needs: [{ title: 'Choose a map provider', detail: 'The agent suggests A.', link: null }],
+    issuesForYou: [{ ref: 'demo-lab/tide-tables#14', title: 'Pick a map provider', link: 'https://github.com/demo-lab/tide-tables/issues/14', priority: 'high' }],
+    issuesForAgents: [{ ref: 'demo-lab/tide-tables#17', title: 'Cache tide charts', link: null, priority: null }],
+    working: [{ title: 'Tide chart cache', machine: 'laptop' }],
+    ...project,
+  }],
+  working: [], ...extra,
+})
+export const body = (parts: object = {}) => ({ version: 3, responses: [], sessions: [], claims: [], ...parts })

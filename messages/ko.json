@@ -116,7 +116,8 @@
     "collapseSidebar": "사이드바 접기",
     "expandSidebar": "사이드바 펼치기",
     "more": "더 보기",
-    "logout": "로그아웃"
+    "logout": "로그아웃",
+    "projectNeeds": "프로젝트"
   },
   "settings": {
     "language": "언어",
@@ -2508,6 +2509,31 @@
     "sentTitle": "보내는 것",
     "sentText": "세션 ID와 제목, 마지막 폴더 이름, 모델, 상태, 시각. 응답별 ID, 세션, 시각, 모델, 토큰 수, 가격 조건, 스킬, 예약 작업 이름. 주장별 ID, 세션, 종류, 결과, 시각, 사유, GitHub 링크, \"주장 아님\" 표시 여부.",
     "neverTitle": "보내지 않는 것",
-    "neverText": "프롬프트, 답변, 명령, 파일 내용, 주장 문장, 전체 경로, 사용자 이름, 환경 값, 키와 비밀번호. 세션 제목은 전송되므로 비공개 정보를 넣지 마세요."
+    "neverText": "프롬프트, 답변, 명령, 파일 내용, 주장 문장, 전체 경로, 사용자 이름, 환경 값, 키와 비밀번호. 세션 제목은 전송되므로 비공개 정보를 넣지 마세요.",
+    "projectsTitle": "프로젝트 페이지용으로 전송",
+    "projectsText": "project-needs 스킬이 있는 경우: 프로젝트 이름과 링크, 각 프로젝트가 나에게 필요로 하는 것, 주요 이슈, 실행 중인 에이전트 제목. 프로젝트가 필요로 하는 것은 Claude가 대화를 바탕으로 한두 문장으로 씁니다.",
+    "projectsWaiting": "프로젝트 페이지: 전송 예정",
+    "projectsSame": "프로젝트 페이지: 새 내용 없음"
+  },
+  "projectNeeds": {
+    "title": "프로젝트",
+    "subtitle": "각 프로젝트가 나에게 필요로 하는 것, 에이전트가 스스로 할 수 있는 것, 지금 실행 중인 것.",
+    "loading": "불러오는 중...",
+    "loadFailed": "불러오지 못했습니다.",
+    "forbidden": "이 워크스페이스에서는 이 페이지를 사용할 수 없습니다.",
+    "retry": "다시 시도",
+    "refresh": "새로 고침",
+    "refreshing": "새로 고치는 중...",
+    "notInstalled": "이 페이지에는 이 컴퓨터의 스킬 폴더에 Claude Code용 project-needs 스킬이 필요합니다.",
+    "summary": "{needs, plural, =0 {기다리는 항목 없음} other {내가 필요한 항목 #개}}, {running, plural, =0 {작업 중인 에이전트 없음} other {작업 중인 에이전트 #개}}",
+    "lastRead": "마지막 읽기:",
+    "toReview": "{count, plural, other {에이전트 #개}}에 아직 이 목록에 없는 새 내용이 있습니다. Claude Code에서 /project-needs를 실행해 업데이트하세요.",
+    "needsYou": "내가 필요함",
+    "nothingWaiting": "기록된 대기 항목이 없습니다.",
+    "issuesForYou": "내가 필요한 이슈",
+    "issuesForAgents": "에이전트가 스스로 할 수 있는 이슈",
+    "noIssues": "없음.",
+    "workingNow": "지금 작업 중 ({count})",
+    "noProject": "프로젝트 없음"
   }
 }

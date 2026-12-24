@@ -59,6 +59,13 @@ const MIGRATIONS = [
     dismissed boolean NOT NULL
   );
   `,
+  // What each project needs, as one computer last sent it. Replaced whole, so it can't grow.
+  `
+  CREATE TABLE project_needs (
+    computer_id integer PRIMARY KEY REFERENCES computers(id),
+    report jsonb NOT NULL
+  );
+  `,
 ]
 
 export interface Db {

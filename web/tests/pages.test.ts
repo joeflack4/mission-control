@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { costColumns, niceMax } from '../src/views/charts.ts'
 import { LIVE_MS } from '../src/views/layout.ts'
-import { body, claim, response, session, startApp, usage, type TestApp } from './helpers.ts'
+import { body, claim, projectNeeds, response, session, startApp, usage, type TestApp } from './helpers.ts'
 
 let app: TestApp
 let key: string
@@ -33,16 +33,65 @@ describe('text from a computer', () => {
       sessions: [session('s1', { title: evil, project: '<b>proj' })],
       responses: [response('m1', { skill: '<svg onload=alert(3)>', model: '<i>model</i>' }), response('m2', { model: 'claude-sonnet-5-6', skill: '"><script>x' })],
       claims: [claim('c1', { reason: evil.slice(0, 40), evidenceUrl: 'https://github.com/a/b#"><script>' })],
+      projects: projectNeeds({ working: [{ title: evil, machine: '<i>model</i>' }] }, {
+        name: evil, link: 'https://github.com/a/b#"><script>', needs: [{ title: evil, detail: evil, link: null }],
+        issuesForYou: [{ ref: evil, title: evil, link: null, priority: '<b>proj' }],
+      }),
     }))
     expect([first.status, second.status]).toEqual([200, 200])
     let all = ''
-    for (const path of ['/', '/cost', '/skills', '/claims', '/computers']) all += await page(path)
+    for (const path of ['/', '/projects', '/cost', '/skills', '/claims', '/computers']) all += await page(path)
     for (const raw of ['<script', '<img', '<b>proj', '<svg onload', '<i>model']) expect(all).not.toContain(raw)
     expect(all).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(all).toContain('&lt;b&gt;proj')
     expect(all).toContain('&lt;svg onload=alert(3)&gt;')
     expect(all).toContain('&lt;i&gt;model&lt;/i&gt;')
     expect(all).not.toMatch(/href="https:\/\/github\.com\/a\/b#">/)
+  })
+})
+
+describe('the Projects page', () => {
+  it('shows what needs you, the issues in two sets, and running agents closed until opened', async () => {
+    expect(text(await page('/projects'))).toContain('No list of projects yet')
+    await app.update(key, body({ projects: projectNeeds({ toReview: 2, working: [{ title: 'Reading list', machine: 'laptop' }] }) }))
+    const html = await page('/projects')
+    const shown = text(html)
+    expect(shown).toContain('1 thing needs you, 2 agents working now')
+    expect(shown).toMatch(/Needs you Choose a map provider The agent suggests A\./)
+    expect(shown).toMatch(/Issues that need you Pick a map provider #14 · high Issues agents can do on their own Cache tide charts #17/)
+    expect(shown).toContain('Working now (1) Tide chart cache laptop')
+    expect(shown).toContain('No project Working now (1) Reading list laptop')
+    expect(shown).toContain('2 agents have said something new')
+    expect(html).toContain('<details class="working">')
+    expect(html).not.toMatch(/<details[^>]* open/)
+  })
+
+  it('keeps the list through a restart, replaces it whole, and removes it when told to', async () => {
+    await app.update(key, body({ projects: projectNeeds() }))
+    await app.restart()
+    cookie = await app.cookie()
+    expect(text(await page('/projects'))).toContain('Tide Tables')
+    await app.update(key, body())
+    expect(text(await page('/projects'))).toContain('Tide Tables')
+    await app.update(key, body({ projects: projectNeeds({}, { name: 'Recipe Box' }) }))
+    expect(text(await page('/projects'))).toContain('Recipe Box')
+    expect(text(await page('/projects'))).not.toContain('Tide Tables')
+    await app.update(key, body({ projects: null }))
+    expect(text(await page('/projects'))).toContain('No list of projects yet')
+    expect((await app.db.query('SELECT * FROM project_needs')).length).toBe(0)
+  })
+
+  it('shows the list of the computer that synced last, and never says "now" for one that is quiet', async () => {
+    const other = await app.addComputer('Demo desktop')
+    await app.update(other.key, body({ projects: projectNeeds({}, { name: 'Older list' }) }))
+    app.clock.offset = 1000
+    await app.update(key, body({ projects: projectNeeds() }))
+    expect(text(await page('/projects'))).not.toContain('Older list')
+    app.clock.offset = LIVE_MS + 2000
+    const quiet = text(await page('/projects'))
+    expect(quiet).toContain('Was working (1)')
+    expect(quiet).toContain('1 agent working at the last sync')
+    expect(quiet).not.toContain('Working now')
   })
 })
 
