@@ -1,4 +1,4 @@
-import type { ProjectNeeds } from '@/lib/sync/schema'
+import { issueNumber, type ProjectNeeds } from '@/lib/sync/schema'
 import { dateTime, plural } from './format.ts'
 import { html, type Html } from './html.ts'
 import type { ComputerState } from './layout.ts'
@@ -12,8 +12,8 @@ const linked = (href: string | null, text: string): Html =>
 const issueList = (title: string, issues: Project['issuesForYou']): Html => html`<div>
   <h3>${title}</h3>
   ${issues.length === 0 ? html`<p class="note">None.</p>` : html`<ul>${issues.map(issue => html`<li>
-    ${linked(issue.link, issue.title)}
-    <span class="small">${issue.ref.replace(/^.*#/, '#')}${issue.priority ? ` · ${issue.priority}` : ''}</span>
+    ${linked(issue.link, issue.ref)} ${issue.title}
+    ${issue.priority ? html`<span class="small">${issue.priority}</span>` : ''}
   </li>`)}</ul>`}
 </div>`
 
@@ -28,7 +28,7 @@ const projectCard = (project: Project, live: boolean): Html => html`<section cla
   ${project.needs.length === 0 ? html`<p class="note">Nothing written down is waiting for you.</p>` : html`<div class="needs">
     <h3>Needs you</h3>
     <ul>${project.needs.map(need => html`<li>
-      <p><strong>${linked(need.link, need.title)}</strong></p>
+      <p><strong>${need.title}</strong> ${need.link ? linked(need.link, issueNumber(need.link) ?? 'Open') : ''}</p>
       ${need.detail ? html`<p>${need.detail}</p>` : ''}
     </li>`)}</ul>
   </div>`}

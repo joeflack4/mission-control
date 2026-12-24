@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
+import { issueNumber } from '@/lib/sync/schema'
 
 const state = vi.hoisted(() => ({ role: 'admin', strict: false }))
 vi.mock('@/lib/db', () => ({ getDatabase: vi.fn(), logAuditEvent: vi.fn() }))
@@ -102,9 +103,17 @@ describe('the report', () => {
       issues_joe: [issue(1)], issues_agents: [issue(2)], agents: [agent('Busy', 1), agent('Quiet', 0)],
     })])).projects
     expect(p.needs).toEqual([{ title: 'Pick a colour', detail: null, link: null }])
-    expect(p.issuesForYou).toEqual([{ ref: 'demo-lab/app#1', title: 'Issue 1', link: 'https://github.com/demo-lab/app/issues/1', priority: 'mid' }])
+    expect(p.issuesForYou).toEqual([{ ref: '#1', title: 'Issue 1', link: 'https://github.com/demo-lab/app/issues/1', priority: 'mid' }])
     expect(p.issuesForAgents.map(i => i.title)).toEqual(['Issue 2'])
     expect(p.working).toEqual([{ title: 'Busy', machine: 'mac' }])
+  })
+
+  it('names an issue by its number only', () => {
+    expect(issueNumber('https://github.com/demo-lab/app/issues/12')).toBe('#12')
+    expect(issueNumber('https://github.com/demo-lab/app/pull/7#issuecomment-1')).toBe('#7')
+    for (const other of ['https://github.com/demo-lab/app', 'https://github.com/demo-lab/app/blob/main/a.md', 'https://example.com/a/b/issues/1']) {
+      expect(issueNumber(other)).toBeNull()
+    }
   })
 
   it('takes out keys, paths, control characters, and links that are not plain https', () => {

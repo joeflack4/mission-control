@@ -10,7 +10,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Loader } from '@/components/ui/loader'
 import { apiFetch, ApiError } from '@/lib/api-client'
-import type { ProjectNeeds } from '@/lib/sync/schema'
+import { issueNumber, type ProjectNeeds } from '@/lib/sync/schema'
 import { useMissionControl } from '@/store'
 
 type Answer = { installed: false } | { installed: true; report: ProjectNeeds }
@@ -31,10 +31,8 @@ function Issues({ title, empty, issues }: { title: string; empty: string; issues
         <ul className="mt-1 space-y-1 text-sm text-foreground">
           {issues.map(issue => (
             <li key={issue.ref} className="[overflow-wrap:anywhere]">
-              <MaybeLink href={issue.link}>{issue.title}</MaybeLink>{' '}
-              <span className="text-xs text-muted-foreground">
-                {issue.ref.replace(/^.*#/, '#')}{issue.priority ? ` · ${issue.priority}` : ''}
-              </span>
+              <MaybeLink href={issue.link}>{issue.ref}</MaybeLink> {issue.title}
+              {issue.priority && <span className="text-xs text-muted-foreground"> {issue.priority}</span>}
             </li>
           ))}
         </ul>
@@ -73,7 +71,9 @@ function ProjectCard({ project }: { project: Project }) {
           <ul className="mt-1 space-y-2 text-sm text-foreground">
             {project.needs.map((need, i) => (
               <li key={i} className="[overflow-wrap:anywhere]">
-                <p className="font-medium"><MaybeLink href={need.link}>{need.title}</MaybeLink></p>
+                <p className="font-medium">
+                  {need.title}{need.link && <> <MaybeLink href={need.link}>{issueNumber(need.link) ?? t('open')}</MaybeLink></>}
+                </p>
                 {need.detail && <p className="text-foreground">{need.detail}</p>}
               </li>
             ))}

@@ -125,6 +125,7 @@ describe('the format', () => {
     ['an unlisted field in a project', body({ projects: projectNeeds({}, { cwd: 'x' }) })],
     ['a script link in a project', body({ projects: projectNeeds({}, { link: 'javascript:alert(1)' }) })],
     ['a link with a query in a project', body({ projects: projectNeeds({}, { link: 'https://example.com/?token=x' }) })],
+    ['an issue that is not a number', body({ projects: projectNeeds({}, { issuesForYou: [{ ref: 'demo-lab/app#1', title: 'x', link: null, priority: null }] }) })],
     ['too long a need', body({ projects: projectNeeds({}, { needs: [{ title: 'x', detail: 'd'.repeat(601), link: null }] }) })],
     ['too many projects', body({ projects: { ...projectNeeds(), projects: Array(61).fill(projectNeeds().projects[0]) } })],
     ['a body that is not an object', [1]],

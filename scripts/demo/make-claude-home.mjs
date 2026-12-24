@@ -365,7 +365,7 @@ if (bulk > 0) {
 if (projectsAt >= 0) {
   const board = 'https://github.com/orgs/demo-lab/projects/1'
   const issue = (repo, number, title, priority) => ({
-    repo: `demo-lab/${repo}`, ref: `demo-lab/${repo}#${number}`, number, title, url: `https://github.com/demo-lab/${repo}/issues/${number}`, priority, body: 'Not shown',
+    repo: `demo-lab/${repo}`, ref: `#${number}`, number, title, url: `https://github.com/demo-lab/${repo}/issues/${number}`, priority, body: 'Not shown',
   })
   const at = title => ({ id: 'local_demo', title, machine: 'laptop', status: '', running: 1 })
   const project = (name, main, parts) => ({ slug: name.toLowerCase(), name, main, repo: null, board, needs: [], agents: [], issues_joe: [], issues_agents: [], ...parts })

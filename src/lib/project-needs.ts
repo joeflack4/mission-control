@@ -55,7 +55,7 @@ function refresh(command: 'scan' | 'issues', every: number): Promise<void> {
 }
 
 const issue = z.object({
-  ref: z.string(), title: z.string(), url: z.string().nullish(), priority: z.string().nullish(),
+  number: z.number().int().min(0).max(999_999_999), title: z.string(), url: z.string().nullish(), priority: z.string().nullish(),
 })
 const agent = z.object({ title: z.string().nullish(), machine: z.string(), running: z.union([z.number(), z.boolean()]).nullish() })
 /** The parts of the skill's report that are used. Anything else in it is left behind. */
@@ -82,7 +82,7 @@ const linkOf = (value: string | null | undefined): string | null =>
 export function toProjectNeeds(raw: unknown): ProjectNeeds {
   const report = reportSchema.parse(raw)
   const issues = (list: z.infer<typeof issue>[]) => list.slice(0, PROJECT_LIMITS.issues).map(i => ({
-    ref: clean(i.ref, MAX_NAME) || '#',
+    ref: `#${i.number}`,
     title: clean(i.title, MAX_TITLE) || '-',
     link: linkOf(i.url),
     priority: clean(i.priority, 30) || null,
