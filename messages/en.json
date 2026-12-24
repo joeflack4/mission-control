@@ -117,7 +117,7 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
     "more": "More",
-    "projectNeeds": "Projects"
+    "projectNeeds": "Agent Tasks"
   },
   "settings": {
     "language": "Language",
@@ -2516,25 +2516,57 @@
     "projectsSame": "Projects page: nothing new"
   },
   "projectNeeds": {
-    "title": "Projects",
-    "subtitle": "What each project needs from you, what agents can do on their own, and what is running now.",
+    "title": "Agent Tasks",
+    "subtitle": "What each project needs from you, what agents can do on their own, and what they are doing. It changes only when you press Refresh.",
     "loading": "Loading...",
     "loadFailed": "Could not load.",
     "forbidden": "This page is not available in this workspace.",
     "retry": "Try again",
     "refresh": "Refresh",
-    "refreshing": "Refreshing...",
+    "steps": {
+      "reading": "Reading agents and issues...",
+      "judging": "Claude is updating the list...",
+      "saving": "Saving..."
+    },
+    "errors": {
+      "skill": "The refresh failed. See the server log.",
+      "claude": "The agents were read, but Claude could not update the list. See the server log."
+    },
+    "changeFailed": "That did not work. Try again.",
     "notInstalled": "This page needs the project-needs skill for Claude Code in the skills folder on this computer.",
+    "never": "Nothing here yet. Press Refresh to read your agents and issues. Claude then writes down what needs you, which takes a minute or two and uses some of your Claude plan.",
     "summary": "{needs, plural, =0 {Nothing is waiting for you} one {# thing needs you} other {# things need you}}, {running, plural, =0 {no agents working now} one {# agent working now} other {# agents working now}}",
     "lastRead": "Last read:",
-    "toReview": "{count, plural, one {# agent has} other {# agents have}} said something new that is not in this list yet. Run /project-needs in Claude Code to update it.",
+    "newSince": "{count, plural, one {# agent has} other {# agents have}} said something new that is not in this list yet.",
+    "close": "Close",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "order": "Order",
+    "orderHint": "Drag the projects, or use the arrows. Saved right away.",
+    "moveUp": "Move {project} up",
+    "moveDown": "Move {project} down",
+    "done": "Done",
+    "counts": "{needs, plural, =0 {nothing needs you} one {# needs you} other {# need you}}{running, plural, =0 {} other {, # working}}",
+    "board": "Board",
     "needsYou": "Needs you",
     "nothingWaiting": "Nothing written down is waiting for you.",
+    "showAll": "Show all of it",
+    "showLess": "Show less",
     "issuesForYou": "Issues that need you",
     "issuesForAgents": "Issues agents can do on their own",
     "noIssues": "None.",
     "workingNow": "Working now ({count})",
-    "open": "Open",
-    "noProject": "No project"
+    "noSummary": "No description yet. The next refresh writes one.",
+    "noProject": "No project",
+    "back": "Agent Tasks",
+    "notFound": "Not found.",
+    "needOpen": "Needs you",
+    "needGone": "No longer on the list",
+    "askedBy": "Asked by",
+    "seen": "First seen {first}. Last seen {last}.",
+    "issuesIn": "Issues in {project}",
+    "running": "Working at the last refresh",
+    "notRunning": "Not working at the last refresh",
+    "history": "Earlier work"
   }
 }

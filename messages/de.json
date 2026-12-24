@@ -117,7 +117,7 @@
     "expandSidebar": "Seitenleiste ausklappen",
     "more": "Mehr",
     "logout": "Abmelden",
-    "projectNeeds": "Projekte"
+    "projectNeeds": "Agentenaufgaben"
   },
   "settings": {
     "language": "Sprache",
@@ -2516,25 +2516,57 @@
     "projectsSame": "Projektseite: nichts Neues"
   },
   "projectNeeds": {
-    "title": "Projekte",
-    "subtitle": "Was jedes Projekt von dir braucht, was Agenten allein erledigen können und was gerade läuft.",
+    "title": "Agentenaufgaben",
+    "subtitle": "Was jedes Projekt von dir braucht, was Agenten allein erledigen können und woran sie arbeiten. Ändert sich nur, wenn du auf Aktualisieren drückst.",
     "loading": "Wird geladen...",
     "loadFailed": "Laden fehlgeschlagen.",
     "forbidden": "Diese Seite ist in diesem Arbeitsbereich nicht verfügbar.",
     "retry": "Erneut versuchen",
     "refresh": "Aktualisieren",
-    "refreshing": "Wird aktualisiert...",
+    "steps": {
+      "reading": "Agenten und Issues werden gelesen...",
+      "judging": "Claude aktualisiert die Liste...",
+      "saving": "Wird gespeichert..."
+    },
+    "errors": {
+      "skill": "Das Aktualisieren ist fehlgeschlagen. Siehe Serverprotokoll.",
+      "claude": "Die Agenten wurden gelesen, aber Claude konnte die Liste nicht aktualisieren. Siehe Serverprotokoll."
+    },
+    "changeFailed": "Das hat nicht geklappt. Versuche es erneut.",
     "notInstalled": "Diese Seite braucht den Skill project-needs für Claude Code im Skill-Ordner dieses Computers.",
+    "never": "Noch nichts vorhanden. Drücke auf Aktualisieren, um Agenten und Issues zu lesen. Claude schreibt dann auf, was dich braucht. Das dauert ein bis zwei Minuten und nutzt etwas von deinem Claude-Tarif.",
     "summary": "{needs, plural, =0 {Nichts wartet auf dich} one {# Punkt braucht dich} other {# Punkte brauchen dich}}, {running, plural, =0 {kein Agent arbeitet gerade} one {# Agent arbeitet gerade} other {# Agenten arbeiten gerade}}",
     "lastRead": "Zuletzt gelesen:",
-    "toReview": "{count, plural, one {# Agent hat} other {# Agenten haben}} etwas Neues gesagt, das noch nicht in dieser Liste steht. Führe /project-needs in Claude Code aus, um sie zu aktualisieren.",
+    "newSince": "{count, plural, one {# Agent hat} other {# Agenten haben}} etwas Neues gesagt, das noch nicht in dieser Liste steht.",
+    "close": "Schließen",
+    "expandAll": "Alle öffnen",
+    "collapseAll": "Alle schließen",
+    "order": "Reihenfolge",
+    "orderHint": "Ziehe die Projekte oder nutze die Pfeile. Wird sofort gespeichert.",
+    "moveUp": "{project} nach oben",
+    "moveDown": "{project} nach unten",
+    "done": "Fertig",
+    "counts": "{needs, plural, =0 {nichts offen} other {# brauchen dich}}{running, plural, =0 {} other {, # in Arbeit}}",
+    "board": "Board",
     "needsYou": "Braucht dich",
     "nothingWaiting": "Nichts Notiertes wartet auf dich.",
+    "showAll": "Alles anzeigen",
+    "showLess": "Weniger anzeigen",
     "issuesForYou": "Issues, die dich brauchen",
     "issuesForAgents": "Issues, die Agenten allein erledigen können",
     "noIssues": "Keine.",
     "workingNow": "Arbeitet gerade ({count})",
-    "open": "Öffnen",
-    "noProject": "Kein Projekt"
+    "noSummary": "Noch keine Beschreibung. Das nächste Aktualisieren schreibt eine.",
+    "noProject": "Kein Projekt",
+    "back": "Agentenaufgaben",
+    "notFound": "Nicht gefunden.",
+    "needOpen": "Braucht dich",
+    "needGone": "Nicht mehr auf der Liste",
+    "askedBy": "Gefragt von",
+    "seen": "Zuerst gesehen: {first}. Zuletzt gesehen: {last}.",
+    "issuesIn": "Issues in {project}",
+    "running": "Arbeitete beim letzten Aktualisieren",
+    "notRunning": "Arbeitete beim letzten Aktualisieren nicht",
+    "history": "Frühere Arbeit"
   }
 }

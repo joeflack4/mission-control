@@ -117,7 +117,7 @@
     "expandSidebar": "사이드바 펼치기",
     "more": "더 보기",
     "logout": "로그아웃",
-    "projectNeeds": "프로젝트"
+    "projectNeeds": "에이전트 작업"
   },
   "settings": {
     "language": "언어",
@@ -2516,25 +2516,57 @@
     "projectsSame": "프로젝트 페이지: 새 내용 없음"
   },
   "projectNeeds": {
-    "title": "프로젝트",
-    "subtitle": "각 프로젝트가 나에게 필요로 하는 것, 에이전트가 스스로 할 수 있는 것, 지금 실행 중인 것.",
+    "title": "에이전트 작업",
+    "subtitle": "각 프로젝트가 나에게 필요로 하는 것, 에이전트가 스스로 할 수 있는 것, 지금 하는 일. 새로 고침을 누를 때만 바뀝니다.",
     "loading": "불러오는 중...",
     "loadFailed": "불러오지 못했습니다.",
     "forbidden": "이 워크스페이스에서는 이 페이지를 사용할 수 없습니다.",
     "retry": "다시 시도",
     "refresh": "새로 고침",
-    "refreshing": "새로 고치는 중...",
+    "steps": {
+      "reading": "에이전트와 이슈를 읽는 중...",
+      "judging": "Claude가 목록을 업데이트하는 중...",
+      "saving": "저장 중..."
+    },
+    "errors": {
+      "skill": "새로 고침에 실패했습니다. 서버 로그를 확인하세요.",
+      "claude": "에이전트는 읽었지만 Claude가 목록을 업데이트하지 못했습니다. 서버 로그를 확인하세요."
+    },
+    "changeFailed": "작동하지 않았습니다. 다시 시도하세요.",
     "notInstalled": "이 페이지에는 이 컴퓨터의 스킬 폴더에 Claude Code용 project-needs 스킬이 필요합니다.",
+    "never": "아직 아무것도 없습니다. 새로 고침을 누르면 에이전트와 이슈를 읽고 Claude가 내가 필요한 일을 정리합니다. 1~2분 걸리며 Claude 요금제를 조금 사용합니다.",
     "summary": "{needs, plural, =0 {기다리는 항목 없음} other {내가 필요한 항목 #개}}, {running, plural, =0 {작업 중인 에이전트 없음} other {작업 중인 에이전트 #개}}",
     "lastRead": "마지막 읽기:",
-    "toReview": "{count, plural, other {에이전트 #개}}에 아직 이 목록에 없는 새 내용이 있습니다. Claude Code에서 /project-needs를 실행해 업데이트하세요.",
+    "newSince": "{count, plural, other {에이전트 #개}}에 아직 이 목록에 없는 새 내용이 있습니다.",
+    "close": "닫기",
+    "expandAll": "모두 펼치기",
+    "collapseAll": "모두 접기",
+    "order": "순서",
+    "orderHint": "프로젝트를 끌거나 화살표를 사용하세요. 바로 저장됩니다.",
+    "moveUp": "{project} 위로",
+    "moveDown": "{project} 아래로",
+    "done": "완료",
+    "counts": "{needs, plural, =0 {대기 없음} other {내가 필요함 #개}}{running, plural, =0 {} other {, 작업 중 #개}}",
+    "board": "보드",
     "needsYou": "내가 필요함",
     "nothingWaiting": "기록된 대기 항목이 없습니다.",
+    "showAll": "전체 보기",
+    "showLess": "간단히 보기",
     "issuesForYou": "내가 필요한 이슈",
     "issuesForAgents": "에이전트가 스스로 할 수 있는 이슈",
     "noIssues": "없음.",
     "workingNow": "지금 작업 중 ({count})",
-    "open": "열기",
-    "noProject": "프로젝트 없음"
+    "noSummary": "아직 설명이 없습니다. 다음 새로 고침에서 작성됩니다.",
+    "noProject": "프로젝트 없음",
+    "back": "에이전트 작업",
+    "notFound": "찾을 수 없습니다.",
+    "needOpen": "내가 필요함",
+    "needGone": "더 이상 목록에 없음",
+    "askedBy": "요청한 에이전트",
+    "seen": "처음: {first}. 마지막: {last}.",
+    "issuesIn": "{project}의 이슈",
+    "running": "마지막 새로 고침 때 작업 중",
+    "notRunning": "마지막 새로 고침 때 작업하지 않음",
+    "history": "이전 작업"
   }
 }

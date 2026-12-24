@@ -239,36 +239,37 @@ describe('sender to receiver', () => {
     expect(update.responses.slice(0, 3)).toEqual(preview.sample.responses)
   })
 
-  it('sends the projects once, again when they change, and takes them back when the skill is gone', async () => {
+  it('sends the last refresh once, again when it changes, and takes it back when the skill is gone', async () => {
     demoHome('--projects')
-    vi.stubEnv('PROJECT_NEEDS_MACHINE', 'laptop')
+    const { saveRefresh, saveOrder } = await import('@/lib/project-needs/store')
+    const { toProject } = await import('@/lib/project-needs/skill')
+    const project = (name: string) => ({
+      ...toProject({ slug: name, name, main: true, board: null, needs: [{ id: 1, title: 'Choose', detail: '', link: '', sessions: [] }], agents: [], issues_joe: [], issues_agents: [] }, new Map()),
+      working: [],
+    })
+    const refresh = (names: string[], at: number) =>
+      saveRefresh(at, null, [], () => ({ machines: [{ name: 'laptop', at }], toReview: 0, projects: names.map(project), working: [] }))
     const sentProjects = () => arrived.splice(0).map(a => JSON.parse(a.body).projects)
+
+    // Never refreshed: nothing to say.
+    expect((await send.previewSync()).projects).toBe(false)
+    refresh(['a', 'b'], 1000)
     const preview = await send.previewSync()
     expect(preview.projects).toBe(true)
-
     expect((await send.runSync({ batchSize: 40 }))!.lastError).toBeNull()
     const [first, ...rest] = sentProjects()
     expect(first).toEqual(preview.sample.projects)
-    expect(first.projects.map((p: { name: string }) => p.name)).toEqual(['Tide Tables', 'Recipe Box', 'Chess Club', 'Bike Log'])
-    // This computer's own time would make every sync look like a change.
-    expect(first.machines).toEqual([{ name: 'laptop', at: null }, { name: 'desktop', at: expect.any(Number) }])
+    expect(first.projects.map((p: { name: string }) => p.name)).toEqual(['a', 'b'])
     expect(rest.length).toBeGreaterThan(0)
     expect(rest.every(p => p === undefined)).toBe(true)
 
     await send.runSync()
     expect(sentProjects()).toEqual([undefined])
-
-    const script = path.join(home, 'skills/project-needs/needs.py')
-    fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace('Approve the new icon', 'Approve the second icon'))
+    saveOrder(['b'])
     await send.runSync()
-    expect(sentProjects()[0].projects[0].needs[1].title).toBe('Approve the second icon')
+    expect(sentProjects()[0].projects.map((p: { name: string }) => p.name)).toEqual(['b', 'a'])
 
-    // A skill that fails says nothing, so what the other copy has stays. The rest still goes.
-    fs.writeFileSync(script, 'raise SystemExit(3)')
-    expect((await send.runSync())!.lastError).toBeNull()
-    expect(sentProjects()).toEqual([undefined])
-
-    fs.rmSync(script)
+    fs.rmSync(path.join(home, 'skills/project-needs/needs.py'))
     await send.runSync()
     await send.runSync()
     expect(sentProjects()).toEqual([null, undefined])

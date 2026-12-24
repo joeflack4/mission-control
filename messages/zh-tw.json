@@ -117,7 +117,7 @@
     "expandSidebar": "展開側邊欄",
     "more": "更多",
     "logout": "登出",
-    "projectNeeds": "專案"
+    "projectNeeds": "代理任務"
   },
   "settings": {
     "language": "語言",
@@ -2516,25 +2516,57 @@
     "projectsSame": "「專案」頁面：無新內容"
   },
   "projectNeeds": {
-    "title": "專案",
-    "subtitle": "每個專案需要你做什麼、代理可以自行完成什麼，以及目前正在執行什麼。",
+    "title": "代理任務",
+    "subtitle": "每個專案需要你做什麼、代理可以自行完成什麼，以及它們正在做什麼。只有按「重新整理」時才會更新。",
     "loading": "載入中...",
     "loadFailed": "無法載入。",
     "forbidden": "此工作區無法使用此頁面。",
     "retry": "重試",
     "refresh": "重新整理",
-    "refreshing": "正在重新整理...",
+    "steps": {
+      "reading": "正在讀取代理和 issue...",
+      "judging": "Claude 正在更新清單...",
+      "saving": "正在儲存..."
+    },
+    "errors": {
+      "skill": "重新整理失敗。請查看伺服器日誌。",
+      "claude": "已讀取代理，但 Claude 無法更新清單。請查看伺服器日誌。"
+    },
+    "changeFailed": "操作未成功。請再試一次。",
     "notInstalled": "此頁面需要在本機的技能資料夾中安裝 Claude Code 的 project-needs 技能。",
+    "never": "這裡還沒有內容。按「重新整理」讀取代理和 issue，然後由 Claude 寫下需要你處理的事項。需要一兩分鐘，並會使用部分 Claude 方案額度。",
     "summary": "{needs, plural, =0 {沒有事項在等你} other {# 件事需要你}}，{running, plural, =0 {目前沒有代理在工作} other {# 個代理正在工作}}",
     "lastRead": "上次讀取：",
-    "toReview": "{count, plural, other {# 個代理}}有尚未列入此清單的新內容。在 Claude Code 中執行 /project-needs 即可更新。",
+    "newSince": "{count, plural, other {# 個代理}}有尚未列入此清單的新內容。",
+    "close": "關閉",
+    "expandAll": "全部展開",
+    "collapseAll": "全部收合",
+    "order": "順序",
+    "orderHint": "拖曳專案或使用箭頭。立即儲存。",
+    "moveUp": "上移 {project}",
+    "moveDown": "下移 {project}",
+    "done": "完成",
+    "counts": "{needs, plural, =0 {無需處理} other {# 件需要你}}{running, plural, =0 {} other {，# 個進行中}}",
+    "board": "看板",
     "needsYou": "需要你",
     "nothingWaiting": "沒有已記錄的事項在等你。",
+    "showAll": "顯示全部",
+    "showLess": "收合",
     "issuesForYou": "需要你的 issue",
     "issuesForAgents": "代理可自行完成的 issue",
     "noIssues": "無。",
     "workingNow": "正在工作 ({count})",
-    "open": "開啟",
-    "noProject": "無專案"
+    "noSummary": "尚無描述。下次重新整理時會寫入。",
+    "noProject": "無專案",
+    "back": "代理任務",
+    "notFound": "找不到。",
+    "needOpen": "需要你",
+    "needGone": "已不在清單中",
+    "askedBy": "提出者",
+    "seen": "首次出現：{first}。最近出現：{last}。",
+    "issuesIn": "{project} 的 issue",
+    "running": "上次重新整理時正在工作",
+    "notRunning": "上次重新整理時未在工作",
+    "history": "先前的工作"
   }
 }

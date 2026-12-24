@@ -58,8 +58,8 @@ function toBody(batch: Pending[]): Update {
 }
 
 /** The projects' list when the other copy has another one, with its hash. It is one row, sent whole. */
-async function changedProjects(): Promise<{ projects: ProjectNeeds | null; hash: string } | null> {
-  const projects = await projectsToSend()
+function changedProjects(): { projects: ProjectNeeds | null; hash: string } | null {
+  const projects = projectsToSend()
   // Couldn't be read just now: say nothing, so the other copy keeps what it has.
   if (projects === undefined) return null
   const sent = getDatabase().prepare("SELECT hash FROM sync_sent WHERE kind = 'projects'").get() as { hash: string } | undefined
@@ -82,7 +82,7 @@ export interface Preview {
 export async function previewSync(): Promise<Preview> {
   const items = await collectItems()
   const pending = changed(items)
-  const projects = await changedProjects()
+  const projects = changedProjects()
   const sample = toBody(KINDS.flatMap(kind => pending.filter(p => p.kind === kind).slice(0, SAMPLE_PER_LIST)))
   const count = (kind: Kind) => ({ waiting: pending.filter(p => p.kind === kind).length, all: items[kind].length })
   return {
@@ -163,10 +163,10 @@ async function run(options: SyncOptions): Promise<LastSync> {
     if (!address || !secrets.key) throw new SyncError('not_set_up')
 
     let pending: Pending[]
-    let projects: Awaited<ReturnType<typeof changedProjects>>
+    let projects: ReturnType<typeof changedProjects>
     try {
       pending = changed(await collectItems())
-      projects = await changedProjects()
+      projects = changedProjects()
     } catch (err) {
       logger.error({ err }, 'Sync could not read the local data')
       throw new SyncError('local')

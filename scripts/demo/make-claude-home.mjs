@@ -16,8 +16,8 @@
  *
  * --variant b writes a second made-up computer: other IDs, projects, titles and sizes,
  * so that two demo homes can be added together (for testing sync).
- * --projects adds a stand-in for the project-needs skill, whose answer is invented too (for
- * the Projects page).
+ * --projects adds stand-ins for the project-needs skill and for Claude, whose answers are invented
+ * too (for the Agent Tasks page): start the app with MC_CLAUDE_BIN=<outDir>/demo-claude.mjs.
  * --bulk adds one long session with that many small responses, to fill several batches.
  */
 
@@ -365,16 +365,17 @@ if (bulk > 0) {
 if (projectsAt >= 0) {
   const board = 'https://github.com/orgs/demo-lab/projects/1'
   const issue = (repo, number, title, priority) => ({
-    repo: `demo-lab/${repo}`, ref: `#${number}`, number, title, url: `https://github.com/demo-lab/${repo}/issues/${number}`, priority, body: 'Not shown',
+    repo: `demo-lab/${repo}`, ref: `#${number}`, number, title, url: `https://github.com/demo-lab/${repo}/issues/${number}`, priority, body: 'What to do, in a sentence or two, as it is written in the issue.',
   })
-  const at = title => ({ id: 'local_demo', title, machine: 'laptop', status: '', running: 1 })
+  let agents = 0
+  const at = title => ({ id: `local_${++agents}`, title, machine: 'laptop', status: '', running: 1 })
   const project = (name, main, parts) => ({ slug: name.toLowerCase(), name, main, repo: null, board, needs: [], agents: [], issues_joe: [], issues_agents: [], ...parts })
   const report = {
     projects: [
       project('Tide Tables', true, {
         needs: [
-          { id: 1, title: 'Choose a map provider', detail: 'Provider A is free up to 10,000 views a month. Provider B has better offline maps. The agent suggests A.', link: 'https://github.com/demo-lab/tide-tables/issues/14' },
-          { id: 2, title: 'Approve the new icon', detail: null, link: null },
+          { id: 1, title: 'Choose a map provider', detail: 'Provider A is free up to 10,000 views a month. Provider B has better offline maps, but costs about $30 a month from the first view. The agent suggests A for now, because the app can switch later without changing how saved harbours work.', sessions: ['local_1'], link: 'https://github.com/demo-lab/tide-tables/issues/14' },
+          { id: 2, title: 'Approve the new icon', detail: 'It is on the design page.', sessions: ['local_2'], link: 'https://example.com/tide-tables/icon' },
         ],
         issues_joe: [issue('tide-tables', 14, 'Pick a map provider', 'high'), issue('tide-tables', 21, 'Record a voice-over for the tour', 'low')],
         issues_agents: [issue('tide-tables', 17, 'Cache tide charts for a week', 'high'), issue('tide-tables', 19, 'Show times in the harbour\u2019s own time zone', 'mid'), issue('tide-tables', 23, 'Tests for leap days', 'low')],
@@ -392,8 +393,40 @@ if (projectsAt >= 0) {
     scanned: { laptop: Math.floor(NOW / 1000), desktop: Math.floor(NOW / 1000) - 5400 },
     to_review: 2,
   }
-  writeFile(path.join(home, 'skills/project-needs/needs.py'),
-    `import sys\nif sys.argv[1:] == ["report", "--json"]:\n    print(${JSON.stringify(JSON.stringify(report))})\n`, NOW)
+  const python = value => JSON.stringify(JSON.stringify(value))
+  const review = [{ id: 'local_1', machine: 'laptop', title: 'Tide chart cache', project: 'tide tables', status: 'blocked', needs: 'Pick a provider', detail: '', ask: 'Which map provider should I use?' }]
+  // `apply` remembers that the review was read. It doesn't change the invented list.
+  writeFile(path.join(home, 'skills/project-needs/needs.py'), `
+import json, os, sys
+read = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'read')
+done = os.path.exists(read)
+if sys.argv[1] == "report":
+    report = json.loads(${python(report)})
+    report["to_review"] = 0 if done else ${review.length}
+    print(json.dumps(report))
+elif sys.argv[1] == "review":
+    print("[]" if done else ${python(review)})
+elif sys.argv[1] == "apply":
+    json.loads(sys.stdin.read())
+    open(read, "w").close()
+`, NOW)
+  // Answers like \`claude -p --output-format json\`, after a moment. Use it with MC_CLAUDE_BIN.
+  const doing = {
+    local_1: ['Keeps tide charts for a week so the app works without a connection.', 'The cache works in tests. It still has to handle a harbour that changes its data source. Then it opens a pull request.'],
+    local_2: ['Shows tide times in the harbour\u2019s own time zone instead of the phone\u2019s.', 'Twelve harbours are checked. The two that change their clocks this month come next.'],
+    local_4: ['Compares SQLite full-text search with the current recipe search.', 'Full-text search finds 19 of 20 test queries. It is writing up the comparison.'],
+    local_5: ['Sorts saved articles into a reading list for the weekend.', ''],
+  }
+  const claude = path.join(home, 'demo-claude.mjs')
+  writeFile(claude, `#!/usr/bin/env node
+const doing = ${JSON.stringify(doing)}
+let text = ''
+for await (const part of process.stdin) text += part
+const running = JSON.parse(text).running.filter(({ id }) => doing[id]).map(({ id }) => ({ id, summary: doing[id][0], detail: doing[id][1] }))
+await new Promise(resolve => setTimeout(resolve, 2500))
+console.log(JSON.stringify({ is_error: false, total_cost_usd: 0.05, structured_output: { needs: [], done: [], issues: [], running } }))
+`, NOW)
+  fs.chmodSync(claude, 0o755)
 }
 
 console.log(`Demo Claude home written to ${home}`)

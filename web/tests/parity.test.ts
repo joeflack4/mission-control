@@ -46,6 +46,14 @@ async function syncComputer(name: string, ...options: string[]) {
   const { scanClaudeResponses, scanClaudeSessions } = await import('@/lib/claude-sessions')
   const { listClaims } = await import('@/lib/claims')
 
+  if (options.includes('--projects')) {
+    vi.stubEnv('MC_CLAUDE_BIN', path.join(home, 'demo-claude.mjs'))
+    const tasks = await import('@/lib/project-needs')
+    tasks.startRefresh()
+    await vi.waitFor(() => expect(tasks.currentTasks().refreshing).toBeNull(), { timeout: 20_000, interval: 100 })
+    expect(tasks.currentTasks().error).toBeNull()
+  }
+
   const { key } = await app.addComputer(name)
   settings.changeSettings({ address: app.url, key })
   const result = await send.runSync({ batchSize: 400 })

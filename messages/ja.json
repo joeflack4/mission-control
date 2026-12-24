@@ -117,7 +117,7 @@
     "expandSidebar": "サイドバーを展開",
     "more": "その他",
     "logout": "ログアウト",
-    "projectNeeds": "プロジェクト"
+    "projectNeeds": "エージェントのタスク"
   },
   "settings": {
     "language": "言語",
@@ -2516,25 +2516,57 @@
     "projectsSame": "プロジェクトページ: 変更なし"
   },
   "projectNeeds": {
-    "title": "プロジェクト",
-    "subtitle": "各プロジェクトがあなたに求めていること、エージェントだけでできること、いま実行中のもの。",
+    "title": "エージェントのタスク",
+    "subtitle": "各プロジェクトがあなたに求めていること、エージェントだけでできること、いまの作業内容。「更新」を押したときだけ変わります。",
     "loading": "読み込み中...",
     "loadFailed": "読み込めませんでした。",
     "forbidden": "このワークスペースではこのページを利用できません。",
     "retry": "再試行",
     "refresh": "更新",
-    "refreshing": "更新中...",
+    "steps": {
+      "reading": "エージェントと Issue を読み取り中...",
+      "judging": "Claude が一覧を更新中...",
+      "saving": "保存中..."
+    },
+    "errors": {
+      "skill": "更新に失敗しました。サーバーログを確認してください。",
+      "claude": "エージェントは読み取れましたが、Claude が一覧を更新できませんでした。サーバーログを確認してください。"
+    },
+    "changeFailed": "うまくいきませんでした。もう一度お試しください。",
     "notInstalled": "このページには、このコンピューターのスキルフォルダーに Claude Code の project-needs スキルが必要です。",
+    "never": "まだ何もありません。「更新」を押すとエージェントと Issue を読み取り、Claude があなたの対応が必要なことを書き出します。1〜2 分かかり、Claude プランを少し使います。",
     "summary": "{needs, plural, =0 {あなたを待っているものはありません} other {あなたの対応が必要: # 件}}、{running, plural, =0 {実行中のエージェントなし} other {実行中のエージェント: # 件}}",
     "lastRead": "最終読み取り:",
-    "toReview": "{count, plural, other {# 件のエージェント}}に、この一覧にまだない新しい発言があります。Claude Code で /project-needs を実行すると更新されます。",
+    "newSince": "{count, plural, other {# 件のエージェント}}に、この一覧にまだない新しい発言があります。",
+    "close": "閉じる",
+    "expandAll": "すべて開く",
+    "collapseAll": "すべて閉じる",
+    "order": "並び順",
+    "orderHint": "プロジェクトをドラッグするか、矢印を使ってください。すぐに保存されます。",
+    "moveUp": "{project} を上へ",
+    "moveDown": "{project} を下へ",
+    "done": "完了",
+    "counts": "{needs, plural, =0 {対応待ちなし} other {要対応 # 件}}{running, plural, =0 {} other {、作業中 # 件}}",
+    "board": "ボード",
     "needsYou": "あなたの対応が必要",
     "nothingWaiting": "記録された未対応の項目はありません。",
+    "showAll": "すべて表示",
+    "showLess": "短く表示",
     "issuesForYou": "あなたが必要な Issue",
     "issuesForAgents": "エージェントだけでできる Issue",
     "noIssues": "なし。",
     "workingNow": "実行中 ({count})",
-    "open": "開く",
-    "noProject": "プロジェクトなし"
+    "noSummary": "説明はまだありません。次の更新で書き込まれます。",
+    "noProject": "プロジェクトなし",
+    "back": "エージェントのタスク",
+    "notFound": "見つかりません。",
+    "needOpen": "あなたの対応が必要",
+    "needGone": "一覧にはもうありません",
+    "askedBy": "依頼元",
+    "seen": "初回: {first}。最終: {last}。",
+    "issuesIn": "{project} の Issue",
+    "running": "前回の更新時に作業中",
+    "notRunning": "前回の更新時は作業していません",
+    "history": "以前の作業"
   }
 }
