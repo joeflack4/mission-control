@@ -10,7 +10,7 @@
 
 import { z } from 'zod'
 import { nameOf, sessionIdOf, skillNameOf, timeOf, whole } from '@/lib/sync/clean'
-import { MAX_ITEMS, MAX_NAME, SYNC_VERSION, type Update } from '@/lib/sync/schema'
+import { MAX_AHEAD_MS, MAX_ITEMS, MAX_NAME, SYNC_VERSION, type Update } from '@/lib/sync/schema'
 
 /**
  * The collector only saves a token that looks like one of its own dashboard's, so a
@@ -29,8 +29,14 @@ const id = z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/)
  */
 /** The collector cuts names by characters, so they are counted that way here too. It leaves DEL in them. */
 const text = z.string().min(1).max(2 * MAX_NAME).refine(v => [...v].length <= MAX_NAME && !/[\u0000-\u001f]/.test(v))
-/** As written in the transcript. One that can't be read is 0, one ahead of this clock is now. */
-const time = z.string().max(64).transform(v => timeOf(Date.parse(v)))
+/**
+ * As written in the transcript. One that can't be read is 0, one more than a day ahead is now.
+ * One a little ahead stays: "now" would differ each time, and a rewrite counts toward the storage limit.
+ */
+const time = z.string().max(64).transform(v => {
+  const ms = Date.parse(v)
+  return ms > Date.now() && ms <= Date.now() + MAX_AHEAD_MS ? ms : timeOf(ms)
+})
 /** A number outside what can be counted is brought inside it. */
 const count = z.number().transform(whole)
 

@@ -22,7 +22,7 @@ quiet computer last reported as running is shown as "was running".
 A computer that runs no dashboard can send its costs with the collector from
 [skill-costs](https://github.com/joeflack4/skill-costs), unchanged: `python3 skill_costs.py setup --url <this app>`, then
 `run` and `install`. Add the computer here first. The collector only saves a token shaped like skill-costs' own, so the
-page shows the computer's key in a second spelling for it (`sc_web_…`). A computer with both can use one entry.
+page shows the computer's key in a second spelling for it (`sc_web_…`). A computer with both should use one entry: with two, a scheduled run can be split between them.
 
 It posts to `/api/ingest` and `/api/heartbeat`. Only its fields are accepted ([src/collector.ts](src/collector.ts)).
 Session titles and Claude Code's own total are checked and not stored. Names are cleaned as a dashboard cleans them:
