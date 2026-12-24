@@ -17,6 +17,7 @@ import { syncTaskOutbound } from './github-sync-engine'
 import { classifyModelProvider, getDispatchModelId, getModelByAlias } from './models'
 import { getMiniMaxApiKey, resolveMiniMaxEndpoint } from './minimax'
 import type Database from 'better-sqlite3'
+import { refuseDone } from './task-checks'
 
 const AGENT_DISPATCH_ACCEPT_TIMEOUT_MS = 60_000
 
@@ -1553,7 +1554,14 @@ export async function runAegisReviews(): Promise<{ ok: boolean; message: string 
         VALUES (?, 'aegis', ?, ?, ?)
       `).run(task.id, verdict.status, verdict.notes, task.workspace_id)
 
-      if (verdict.status === 'approved') {
+      // The task's own checks come on top of the review. When they fail, the task stays in
+      // quality_review, which nothing picks up by itself, so they aren't run over and over.
+      const refused = verdict.status === 'approved'
+        && await refuseDone(task.id, task.workspace_id, { name: 'aegis' }, { automatic: true })
+
+      if (refused) {
+        eventBus.broadcast('task.updated', { id: task.id, status: 'quality_review', workspace_id: task.workspace_id })
+      } else if (verdict.status === 'approved') {
         db.prepare('UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND workspace_id = ?')
           .run('done', Math.floor(Date.now() / 1000), task.id, task.workspace_id)
 

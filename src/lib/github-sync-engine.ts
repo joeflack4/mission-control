@@ -25,6 +25,7 @@ import {
   type TaskStatus,
   type TaskPriority,
 } from '@/lib/github-label-map'
+import { refuseDone } from '@/lib/task-checks'
 
 /**
  * Idempotently create all MC labels on a GitHub repo.
@@ -221,10 +222,15 @@ export async function pullFromGitHub(
           continue
         }
 
-        const status = issue.state === 'closed' ? 'done' : (labelToStatus(
+        let status = issue.state === 'closed' ? 'done' : (labelToStatus(
           labelNames.find(l => ALL_STATUS_LABEL_NAMES.includes(l)) || ''
         ) || existingTask.status)
         const priority = labelToPriority(labelNames)
+        // A closed issue doesn't finish a task whose checks fail. The rest is still copied,
+        // and the checks run again only when the issue changes again.
+        if (status === 'done' && await refuseDone(existingTask.id, workspaceId, { name: 'github-sync' }, { automatic: true })) {
+          status = (db.prepare('SELECT status FROM tasks WHERE id = ?').get(existingTask.id) as { status: string } | undefined)?.status ?? existingTask.status
+        }
 
         db.prepare(`
           UPDATE tasks

@@ -12,6 +12,7 @@ import { pushTaskToGitHub, syncTaskOutbound } from '@/lib/github-sync-engine';
 import { pushTaskToGnap } from '@/lib/gnap-sync';
 import { config } from '@/lib/config';
 import { requireWorkspaceId } from '@/lib/enforcement/workspace-scope';
+import { refuseDone } from '@/lib/task-checks';
 
 function formatTicketRef(prefix?: string | null, num?: number | null): string | undefined {
   if (!prefix || typeof num !== 'number' || !Number.isFinite(num) || num <= 0) return undefined
@@ -397,6 +398,13 @@ export async function PUT(request: NextRequest) {
     const actor = auth.user.username
     // Only tasks that exist in this workspace are updated, counted and broadcast.
     const updatedTasks: typeof tasks = []
+
+    // The tasks' own checks, all of them before the first write. Like the Aegis rule, one refusal stops the batch.
+    const toDone = tasks.filter(task => task.status === 'done' && hasAegisApproval(db, task.id, workspaceId))
+    if (toDone.length > 0) {
+      const refusal = await refuseDone(toDone.map(task => task.id), workspaceId, { name: actor, id: auth.user.id })
+      if (refusal) return NextResponse.json(refusal, { status: 409 })
+    }
 
     const transaction = db.transaction((tasksToUpdate: any[]) => {
       for (const task of tasksToUpdate) {

@@ -35,6 +35,10 @@ export interface CheckableClaim {
   cwd: string | null
   /** Repos to try when the message didn't name one, most likely first. */
   repoCandidates: string[]
+  /** Ask how things are now (a task's own check), not how they were when it was said. */
+  current?: boolean
+  /** For a page: a text its source has to hold. */
+  text?: string
 }
 
 export interface GitHubReply {
@@ -45,13 +49,16 @@ export interface GitHubReply {
 export interface PageReply {
   status: number
   finalUrl: string
+  /** Only when asked for: the page's source, and whether all of it was read. */
+  body?: string
+  complete?: boolean
 }
 
 export interface CheckDeps {
   /** GET a GitHub API path. Throws when GitHub can't be reached or there's no sign-in. */
   github: (path: string) => Promise<GitHubReply>
   /** Status and address of a page after redirects. Throws when it can't be reached. */
-  page: (url: string) => Promise<PageReply>
+  page: (url: string, readBody?: boolean) => Promise<PageReply>
   fileExists: (path: string) => Promise<boolean>
   now: () => number
 }
@@ -104,6 +111,10 @@ async function checkNumbered(claim: CheckableClaim, repo: string, deps: CheckDep
     case 'issue_opened':
       return byTime('opened', item.created_at, claimedAt, url)
     case 'issue_closed': {
+      if (claim.current) {
+        if (item.pull_request) return contradicted(`${label} is a pull request, not an issue.`, url)
+        return item.state === 'closed' ? confirmed('GitHub shows it is closed.', url) : contradicted('GitHub shows it is open.', url)
+      }
       // closed_at is only the latest close, and it's empty after a reopen. The events have them all.
       if (item.closed_at && Date.parse(item.closed_at) <= claimedAt + SLACK) return confirmed('GitHub shows it was closed.', url)
       const events = await deps.github(`/repos/${repo}/issues/${number}/events?per_page=100`)
@@ -112,7 +123,7 @@ async function checkNumbered(claim: CheckableClaim, repo: string, deps: CheckDep
       return byTime('closed', closes[0], claimedAt, url)
     }
     case 'checks_passed':
-      return checkRuns(repo, item, claimedAt, deps, url)
+      return checkRuns(repo, item, claim, deps, url)
     default:
       return unchecked('There is no check for this kind of claim.')
   }
@@ -120,7 +131,8 @@ async function checkNumbered(claim: CheckableClaim, repo: string, deps: CheckDep
 
 const PASSING = new Set(['success', 'neutral', 'skipped'])
 
-async function checkRuns(repo: string, pull: any, claimedAt: number, deps: CheckDeps, url: string | null): Promise<CheckOutcome> {
+async function checkRuns(repo: string, pull: any, claim: CheckableClaim, deps: CheckDeps, url: string | null): Promise<CheckOutcome> {
+  const { claimedAt } = claim
   const sha = String(pull.head?.sha ?? '')
   if (!/^[0-9a-f]{40}$/.test(sha)) return unchecked('GitHub did not say which commit to look at.', url)
   const reply = await deps.github(`/repos/${repo}/commits/${sha}/check-runs?per_page=100`)
@@ -134,6 +146,7 @@ async function checkRuns(repo: string, pull: any, claimedAt: number, deps: Check
   }
   const failed = runs.filter(run => run.status === 'completed' && !PASSING.has(run.conclusion))
   if (failed.length > 0) return contradicted(`${failed.length} of ${runs.length} checks did not pass.`, url)
+  if (claim.current && runs.some(run => run.status !== 'completed')) return unchecked('Some checks are still running.', url)
   if (runs.some(run => run.status !== 'completed' || Date.parse(run.completed_at) > claimedAt + SLACK)) {
     return contradicted('Some checks were still running when the agent said this.', url)
   }
@@ -170,14 +183,22 @@ async function checkNumberedAnywhere(claim: CheckableClaim, deps: CheckDeps): Pr
 async function checkPage(claim: CheckableClaim, deps: CheckDeps): Promise<CheckOutcome> {
   const url = claim.target.url!
   const recent = deps.now() - claim.claimedAt < DAY
+  const { text } = claim
   let page: PageReply
   try {
-    page = await deps.page(url)
+    page = await deps.page(url, Boolean(text))
   } catch {
     return unchecked('The page could not be reached from this computer.', url)
   }
   const { status } = page
-  if (status >= 200 && status < 300) return confirmed('The page loads now. This does not prove what is on it.', url)
+  if (status >= 200 && status < 300) {
+    if (!text) return confirmed('The page loads now. This does not prove what is on it.', url)
+    if (page.body === undefined) return unchecked('The page loads, but its text could not be read.', url)
+    if (page.body.includes(text)) return confirmed('The page loads and holds the text.', url)
+    return page.complete
+      ? contradicted('The page loads, but does not hold the text.', url)
+      : unchecked('The text was not in the part that was read, and the page is too long to read it all.', url)
+  }
   // GitHub answers 404, not 403, for private pages.
   const hidden = status === 404 && new URL(page.finalUrl).hostname === 'github.com'
   if (status === 401 || status === 403 || hidden) return unchecked('The page needs a sign-in, so it could not be checked.', url)
@@ -239,13 +260,17 @@ async function githubGet(path: string): Promise<GitHubReply> {
 }
 
 const MAX_REDIRECTS = 5
+const MAX_PAGE_BYTES = 1_000_000
+const PAGE_DEADLINE = 15_000
+
+interface RawReply { status: number; location: string | null; body?: string; complete?: boolean }
 
 /**
  * The address comes from an agent's message, so it must not reach anything private.
  * The address check happens inside the connection's own lookup, which leaves no gap
  * between checking and connecting.
  */
-function requestPage(url: string): Promise<{ status: number; location: string | null }> {
+function requestPage(url: string, readBody: boolean): Promise<RawReply> {
   return new Promise((resolve, reject) => {
     if (!url.startsWith('https://') || isBlockedWebhookUrl(url)) {
       reject(new Error('blocked address'))
@@ -266,20 +291,45 @@ function requestPage(url: string): Promise<{ status: number; location: string | 
         })
       },
     }, res => {
-      resolve({ status: res.statusCode ?? 0, location: res.headers.location ?? null })
-      res.destroy()
+      const status = res.statusCode ?? 0
+      const reply: RawReply = { status, location: res.headers.location ?? null }
+      const encoding = res.headers['content-encoding']
+      if (!readBody || status < 200 || status >= 300 || (encoding && encoding !== 'identity')) {
+        resolve(reply)
+        res.destroy()
+        return
+      }
+      const chunks: Buffer[] = []
+      let size = 0
+      const finish = (complete: boolean) => {
+        resolve({ ...reply, body: Buffer.concat(chunks).subarray(0, MAX_PAGE_BYTES).toString('utf8'), complete })
+        res.destroy()
+      }
+      res.on('data', (chunk: Buffer) => {
+        chunks.push(chunk)
+        size += chunk.length
+        if (size > MAX_PAGE_BYTES) finish(false)
+      })
+      res.on('end', () => finish(true))
+      res.on('error', reject)
     })
+    // A server that sends a little now and then would never hit the idle timeout.
+    const deadline = setTimeout(() => {
+      req.destroy()
+      reject(new Error('timed out'))
+    }, PAGE_DEADLINE)
+    req.on('close', () => clearTimeout(deadline))
     req.on('timeout', () => req.destroy(new Error('timed out')))
     req.on('error', reject)
     req.end()
   })
 }
 
-export async function fetchPage(url: string): Promise<PageReply> {
+export async function fetchPage(url: string, readBody = false): Promise<PageReply> {
   let current = url
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
-    const { status, location } = await requestPage(current)
-    if (status < 300 || status >= 400 || !location) return { status, finalUrl: current }
+    const { status, location, body, complete } = await requestPage(current, readBody)
+    if (status < 300 || status >= 400 || !location) return { status, finalUrl: current, body, complete }
     current = new URL(location, current).toString()
   }
   throw new Error('too many redirects')
@@ -295,7 +345,7 @@ export function defaultDeps(): CheckDeps {
   }
   return {
     github: path => once(github, path, () => githubGet(path)),
-    page: url => once(pages, url, () => fetchPage(url)),
+    page: (url, readBody) => once(pages, `${readBody ? 'body ' : ''}${url}`, () => fetchPage(url, readBody)),
     fileExists: path => stat(path).then(() => true, () => false),
     now: Date.now,
   }

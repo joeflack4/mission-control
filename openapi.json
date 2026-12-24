@@ -9297,6 +9297,184 @@
         }
       }
     },
+    "/api/tasks/checks": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Check counts for tasks",
+        "description": "For the cards of the task board. Contacts nothing.",
+        "operationId": "countTaskChecks",
+        "parameters": [
+          {
+            "name": "taskIds",
+            "in": "query",
+            "required": true,
+            "description": "Comma-separated task ids, at most 200",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "For each task with checks: total and confirmed"
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}/checks": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "List a task's checks",
+        "description": "A task with checks becomes done only when all are confirmed. A move to done that is refused answers 409 on the task routes.",
+        "operationId": "listTaskChecks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checks with their latest results"
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Add a check, or run the checks",
+        "description": "Needs the operator role. Agent keys are refused. Running contacts GitHub and named pages.",
+        "operationId": "changeTaskChecks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "run"
+                    ]
+                  },
+                  "check": {
+                    "type": "object",
+                    "description": "For add",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "pr_merged",
+                          "issue_closed",
+                          "checks_passed",
+                          "page_loads",
+                          "file_exists"
+                        ]
+                      },
+                      "repo": {
+                        "type": "string",
+                        "description": "owner/name, for GitHub kinds"
+                      },
+                      "number": {
+                        "type": "integer",
+                        "description": "For GitHub kinds"
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "https, without query or sign-in part, for page_loads"
+                      },
+                      "text": {
+                        "type": "string",
+                        "description": "Optional text the page source holds"
+                      },
+                      "path": {
+                        "type": "string",
+                        "description": "Full path, for file_exists"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checks with their latest results"
+          },
+          "400": {
+            "description": "Not a valid check, or the task has the most it can"
+          },
+          "403": {
+            "description": "Agents cannot do this; a file check needs a signed-in admin"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Remove a check",
+        "description": "API keys and agent keys are refused.",
+        "operationId": "removeTaskCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The remaining checks"
+          },
+          "403": {
+            "description": "Only signed-in people can remove a check"
+          },
+          "404": {
+            "description": "No such check"
+          }
+        }
+      }
+    },
     "/api/tasks": {
       "get": {
         "tags": [
