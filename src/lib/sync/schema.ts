@@ -52,6 +52,9 @@ export function isPlainLink(value: string): boolean {
 export const issueNumber = (value: string): string | null =>
   /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:issues|pull)\/(\d{1,9})(?:[/#]|$)/.exec(value)?.[1].replace(/^/, '#') ?? null
 
+/** '/skill' is the skill, not a path. Anything with a further separator is left as it is, and refused. */
+export const commandName = (value: string): string => value.replace(/^\s*\/(?=[^/\\]*$)/, '')
+
 const CONTROL = /[\u0000-\u001f\u007f]/
 const text = (max: number) => z.string().min(1).max(max).refine(v => !CONTROL.test(v), 'control characters')
 /** A short name: a model, skill or task. Never a path. */

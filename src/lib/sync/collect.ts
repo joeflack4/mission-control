@@ -16,7 +16,7 @@ import { config } from '@/lib/config'
 import { getDatabase } from '@/lib/db'
 import { redactSecrets } from '@/lib/secret-scanner'
 import {
-  CLAIM_KINDS, CLAIM_RESULTS, MAX_NAME, MAX_REASON, MAX_TITLE, hasPath, isGitHubLink, redactPaths,
+  CLAIM_KINDS, CLAIM_RESULTS, MAX_NAME, MAX_REASON, MAX_TITLE, hasPath, isGitHubLink, redactPaths, commandName,
   type SyncClaim, type SyncResponse, type SyncSession,
 } from './schema'
 
@@ -109,7 +109,7 @@ async function collectResponses(): Promise<SyncResponse[]> {
         fast: u.fast === true,
         usOnly: u.usOnly === true,
       },
-      skill: nameOf(record.skill),
+      skill: nameOf(record.skill && commandName(record.skill)),
       task: nameOf(task),
     })
   }
