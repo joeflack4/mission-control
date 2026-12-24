@@ -30,6 +30,7 @@ Builderz Labs made [the original app](https://github.com/builderz-labs/mission-c
 | 16 | **Other apps with their own agents may send a short summary of each run,** never messages or the agent's own words, only a fixed result such as "done". Full details stay in the app | Enough for cost, failures and what waits for a person. Free text can hold private details | Decided 2026-12-23, not built: [#62](https://github.com/joeflack4/mission-control-center/issues/62) |
 | 17 | **The fork is called Mission Control Center** | Joe's choice. Builderz Labs' license, notice and credit stay | Decided 2026-12-22: [#26](https://github.com/joeflack4/mission-control-center/issues/26) |
 | 18 | **The Projects page may send short sentences on what each project needs,** written by Claude from the conversations. An exception to 11 | The owner wants to see it on a phone, and the web app is behind their own sign-in | In use since 2026-12-24: [#68](https://github.com/joeflack4/mission-control-center/issues/68) |
+| 19 | **The Agent Tasks list is refreshed by hand,** never by itself. Claude updates it without any tools, so text from a session can't make it act | A refresh uses the Claude plan. A schedule may come later | In use since 2026-12-24 |
 
 ## What is needed next
 
