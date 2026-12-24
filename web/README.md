@@ -127,8 +127,12 @@ node web/scripts/backup.ts --project PROJECT
 ```
 
 This writes a file to `~/.mission-control-web-backups` (folder and files for you only), reads the file back, says how many
-rows of each table it holds and keeps the newest 14. `--dir` and `--keep` change that. The database address is read from
-Secret Manager and never shown. The file isn't encrypted by itself: FileVault on the Mac does that.
+rows of each table it holds and keeps the newest 14. `--dir` and `--keep` change that; a cloud drive or a code repository
+is refused. The database address is read from Secret Manager and never shown. The file isn't encrypted by itself:
+FileVault on the Mac does that.
+
+A database with no computers gives no file and an error. Older backups are not removed when the new one holds no sessions
+and no responses, or less than half the rows of an older one, so that lost data can't push out the good copies.
 
 To restore, create a new, empty database (in Neon), then:
 
@@ -136,23 +140,28 @@ To restore, create a new, empty database (in Neon), then:
 node web/scripts/restore.ts ~/.mission-control-web-backups/mission-control-web-DATE.dump
 ```
 
-It asks for the address of that database without showing it, and compares the row counts afterwards. It refuses a database
-that has data; `--replace` removes what the app's tables there hold. A failed restore changes nothing. Restore only files
-that the backup script made.
+It asks for the address of that database without showing it, and compares the row counts afterwards. The address needs a
+host, a user and a database name. It refuses a database that has data. A failed restore changes nothing. Restore only
+files that the backup script made.
 
-Then do all of this, or something will be missing:
+`--replace` replaces what is in a database of this app. It shows the host, the database name and the rows there now, and
+asks you to type `yes`. **Make a fresh backup first.**
+
+A restore cancels every computer key in the restored database, so that a key you cancelled after the backup can't work
+again. Then do all of this, or something will be missing:
 
 1. Point the app at the database: `node web/scripts/set-secrets.ts --project PROJECT`, then run the "Web app" workflow on
    `main`. This also signs out every browser. The password stays the same. If you restored into the database the app already
    uses, only deploy, so that it reads the database again.
-2. On the web Computers page, choose **New key** for **every** computer (not "Add"), paste the key into that computer's
-   dashboard, Save and Sync now. A computer remembers what it has sent and won't send it again; saving a new key makes it
-   start over. What is already there isn't added twice.
+2. On the web Computers page, choose **New key** for every computer **still in use** (not "Add"), paste the key into that
+   computer's dashboard, Save and Sync now. A computer remembers what it has sent and won't send it again; saving a new key
+   makes it start over. What is already there isn't added twice. Leave the others cancelled: a new key turns a computer
+   back on.
 3. Add again any computer you added after the backup was made, then turn sync on there.
-4. Cancel again any key you cancelled after the backup was made. A restored database has the keys as they were then: the
-   same keys work, keys cancelled before the backup stay cancelled, and later cancellations are forgotten.
 
 What can't come back: anything other computers sent after the backup whose transcripts are gone, and the same for the Mac.
+After a move to a new database, the old one still holds everything until you delete it in Neon. The Agent Tasks page may
+show the list from the day of the backup until the next refresh and sync.
 
 ## What isn't tested
 

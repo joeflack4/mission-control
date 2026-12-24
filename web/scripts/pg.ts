@@ -32,6 +32,8 @@ export interface Tools {
   run: (command: string, args: string[], options?: { env?: NodeJS.ProcessEnv; onLine?: (line: string) => void }) => Promise<Ran>
   /** Ask for a line without showing what is typed. */
   askHidden: (question: string) => Promise<string>
+  /** Ask for a line that may be seen. */
+  ask: (question: string) => Promise<string>
   print: (line: string) => void
   env: NodeJS.ProcessEnv
   platform: string
@@ -40,8 +42,17 @@ export interface Tools {
 /** An error whose message is this script's own, so it is safe to print. */
 export class Stop extends Error {}
 
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
+
 export const run: Tools['run'] = (command, args, { env, onLine } = {}) => new Promise(resolve => {
   const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  // Stopping the script stops the command too, and then the script tidies up after it.
+  const forward = (signal: NodeJS.Signals) => { child.kill(signal) }
+  for (const signal of SIGNALS) process.on(signal, forward)
+  const finish = (status: number | null) => {
+    for (const signal of SIGNALS) process.off(signal, forward)
+    resolve({ status, stdout, stderr })
+  }
   let stdout = ''
   let stderr = ''
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-10_000) })
@@ -53,8 +64,8 @@ export const run: Tools['run'] = (command, args, { env, onLine } = {}) => new Pr
     stdout = lines.pop()!
     lines.forEach(onLine)
   })
-  child.on('error', () => resolve({ status: null, stdout, stderr }))
-  child.on('close', status => resolve({ status, stdout, stderr }))
+  child.on('error', () => finish(null))
+  child.on('close', finish)
 })
 
 /** The folder in PG_BIN, or Postgres.app's on a Mac, or else whatever is on the PATH. */
@@ -72,10 +83,11 @@ export async function toolVersion(tools: Tools, name: 'pg_dump' | 'pg_restore'):
   return Number(found[1])
 }
 
+/**
+ * Where to connect, as the variables pg_dump and pg_restore read. The script's own queries
+ * use the same values, so a check and a restore can't reach different databases.
+ */
 export interface Connection {
-  /** For this script's own queries. Never print it or pass it to a command. */
-  url: string
-  /** The same for pg_dump and pg_restore. */
   env: Record<string, string>
 }
 
@@ -95,11 +107,12 @@ export function connection(raw: string): Connection {
   }
   // Neon's pooled address is for the app. Its advice for pg_dump and pg_restore is the direct one.
   if (url.hostname.endsWith('.neon.tech')) url.hostname = url.hostname.replace(/^([^.]+)-pooler\./, '$1.')
-  const env: Record<string, string> = {}
+  // Never the other way in that libpq tries by itself when the computer has a Kerberos sign-in.
+  const env: Record<string, string> = { PGGSSENCMODE: 'disable' }
   const set = (name: string, value: string | null) => { if (value) env[name] = value }
   try {
     set('PGHOST', decodeURIComponent(url.hostname).replace(/^\[|\]$/g, ''))
-    set('PGPORT', url.port)
+    set('PGPORT', url.port || '5432')
     set('PGUSER', decodeURIComponent(url.username))
     set('PGPASSWORD', decodeURIComponent(url.password))
     set('PGDATABASE', decodeURIComponent(url.pathname.slice(1)))
@@ -108,7 +121,25 @@ export function connection(raw: string): Connection {
   }
   set('PGSSLMODE', url.searchParams.get('sslmode'))
   set('PGCHANNELBINDING', url.searchParams.get('channel_binding'))
-  return { url: url.toString(), env }
+  // A missing part would be filled in from the shell's settings, or differently by each program.
+  if (!env.PGHOST || !env.PGUSER || !env.PGDATABASE) {
+    throw new Stop('The database address needs a host, a user and a database name.')
+  }
+  return { env }
+}
+
+export function clientConfig({ env }: Connection): pg.ClientConfig {
+  const encrypted = env.PGSSLMODE !== undefined && !['disable', 'allow', 'prefer'].includes(env.PGSSLMODE)
+  return {
+    host: env.PGHOST,
+    port: Number(env.PGPORT),
+    user: env.PGUSER,
+    password: env.PGPASSWORD,
+    database: env.PGDATABASE,
+    // Said outright, so that no setting in the shell can turn the check off.
+    ssl: encrypted ? { rejectUnauthorized: true } : false,
+    connectionTimeoutMillis: 20_000,
+  }
 }
 
 /** Run one of Postgres's tools against this database. */
@@ -131,7 +162,7 @@ export async function withDatabase(tools: Tools, target: Connection, name: 'pg_d
 
 /** Queries of this script's own. A failure says only its code. */
 export async function query<T>(target: Connection, work: (ask: (text: string) => Promise<T[]>) => Promise<void>): Promise<void> {
-  const client = new pg.Client({ connectionString: target.url, connectionTimeoutMillis: 20_000 })
+  const client = new pg.Client(clientConfig(target))
   client.on('error', () => {})
   try {
     await client.connect()
@@ -148,7 +179,7 @@ export async function query<T>(target: Connection, work: (ask: (text: string) =>
 export type Counts = Record<string, number>
 
 /** Every backup of this app has these. */
-const APP_TABLES = ['computers', 'responses', 'sessions', 'claims', 'web_schema']
+const APP_TABLES = ['computers', 'responses', 'sessions', 'claims', 'project_needs', 'web_schema']
 
 /**
  * Read the whole file, as a restore would, and count the rows of each table in it. This
