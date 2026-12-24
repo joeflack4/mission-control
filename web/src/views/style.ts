@@ -141,6 +141,8 @@ textarea {
 .ranked .value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ranked .detail { color: var(--muted); font-size: 12px; }
 .ranked svg { display: block; margin-top: 4px; }
+.parts { list-style: none; padding: 0; margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.parts li { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 .track { fill: var(--raised); }
 .bar { fill: var(--bar); }
 .grid { stroke: var(--border); stroke-width: 1; }

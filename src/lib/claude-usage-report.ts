@@ -35,9 +35,13 @@ export interface SkillUsage {
   lastUsed: string | null
   /** Colour 1-8, or null for a skill shown with the other skills. */
   slot: number | null
+  /** Only with `splitBy`: the parts that make up this skill, costliest first. */
+  split?: Array<{ key: number; cost: number; responses: number }>
 }
 
-export interface SkillOptions {
+export interface SkillOptions<R extends ChargedResponse = ChargedResponse> {
+  /** Also split each skill, such as by the computer a response came from. */
+  splitBy?: (response: R) => number
   names?: SkillNames
   runs?: RunMode
   slots?: Map<string, number>
@@ -130,15 +134,16 @@ export function topSkills(responses: ChargedResponse[], names: SkillNames = noSk
     .map(([skill]) => skill)
 }
 
-export function summarizeClaudeUsage(
-  responses: ChargedResponse[],
+export function summarizeClaudeUsage<R extends ChargedResponse>(
+  responses: R[],
   days: UsagePeriod,
   now: Date = new Date(),
-  { names = noSkillNames(), runs = 'whole', slots = new Map() }: SkillOptions = {},
+  { names = noSkillNames(), runs = 'whole', slots = new Map(), splitBy }: SkillOptions<R> = {},
 ): ClaudeUsageReport {
   const owner = skillOwner(responses, names, runs)
   const skills = new Map<string | null, Omit<SkillUsage, 'share' | 'lastUsed' | 'slot'> & { lastAt: number }>()
   const daySkills = new Map<string, ClaudeUsageReport['byDaySkill'][number]>()
+  const splits = new Map<string | null, Map<number, NonNullable<SkillUsage['split']>[number]>>()
   const start = days > 0 ? midnight(now, 1 - days).getTime() : 0
   const totals = {
     cost: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
@@ -191,6 +196,14 @@ export function summarizeClaudeUsage(
     bySkill.cacheWriteTokens += usage.cacheWrite
     bySkill.lastAt = Math.max(bySkill.lastAt, record.at)
     skills.set(skill, bySkill)
+    if (splitBy) {
+      const key = splitBy(response)
+      const parts = splits.get(skill) ?? new Map<number, NonNullable<SkillUsage['split']>[number]>()
+      const part = parts.get(key) ?? { key, cost: 0, responses: 0 }
+      part.cost += cost
+      part.responses += 1
+      splits.set(skill, parts.set(key, part))
+    }
     if (record.at > 0 && cost > 0) {
       const date = localDate(new Date(record.at))
       const key = JSON.stringify([date, skill])
@@ -243,6 +256,7 @@ export function summarizeClaudeUsage(
       share: totals.cost > 0 ? s.cost / totals.cost : 0,
       lastUsed: lastAt > 0 ? new Date(lastAt).toISOString() : null,
       slot: s.skill === null ? null : slots.get(s.skill) ?? null,
+      ...(splitBy && { split: [...splits.get(s.skill)!.values()].sort(costliest) }),
     })),
     byDaySkill: [...daySkills.values()].sort((a, b) => a.date.localeCompare(b.date)),
     byDay,

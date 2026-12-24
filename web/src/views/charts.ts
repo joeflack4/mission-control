@@ -72,6 +72,8 @@ export interface RankedRow {
   label: string
   detail?: string
   cost: number
+  /** What the amount is made up of. */
+  parts?: Array<{ label: string; cost: number }>
 }
 
 /** Ranked bars, each with its amount beside it. */
@@ -86,6 +88,7 @@ export function rankedBars(rows: RankedRow[]): Html {
         <rect class="track" x="0" y="0" width="100%" height="8" rx="2"/>
         ${percent > 0 ? html`<rect class="bar" x="-4" y="0" width="${at(percent)}" height="8" rx="4" transform="translate(4 0)"/><rect class="bar" x="0" y="0" width="4" height="8"/>` : ''}
       </svg>
+      ${row.parts ? html`<ul class="parts">${row.parts.map(part => html`<li><span>${part.label}</span><span>${formatUsd(LOCALE, part.cost)}</span></li>`)}</ul>` : ''}
     </li>`
   })}</ul>`
 }
