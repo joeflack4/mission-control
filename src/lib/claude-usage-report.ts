@@ -91,18 +91,18 @@ function midnight(date: Date, offset = 0): Date {
  */
 function runSkills(responses: ChargedResponse[], names: SkillNames): Map<string, string> {
   const first = new Map<string, { task: string; subagent: boolean; at: number; skill: string | null }>()
-  for (const { sessionId, subagent, task, record } of responses) {
+  for (const { sessionId, run = sessionId, subagent, task, record } of responses) {
     if (!task) continue
     const skill = record.skill ?? null
-    const seen = first.get(sessionId)
+    const seen = first.get(run)
     const earlier = !seen || seen.skill === null
       || (skill !== null && (Number(subagent) - Number(seen.subagent) || record.at - seen.at) < 0)
-    if (earlier) first.set(sessionId, { task, subagent, at: record.at, skill })
+    if (earlier) first.set(run, { task, subagent, at: record.at, skill })
   }
   const runs = new Map<string, string>()
-  for (const [sessionId, { task, skill }] of first) {
+  for (const [run, { task, skill }] of first) {
     const owner = canonicalSkill(names.tasks.get(task) || skill, names.aliases)
-    if (owner) runs.set(sessionId, owner)
+    if (owner) runs.set(run, owner)
   }
   return runs
 }
@@ -110,8 +110,8 @@ function runSkills(responses: ChargedResponse[], names: SkillNames): Map<string,
 /** Which skill each response counts toward. */
 function skillOwner(responses: ChargedResponse[], names: SkillNames, runs: RunMode) {
   const whole = runs === 'whole' ? runSkills(responses, names) : new Map<string, string>()
-  return ({ sessionId, record }: ChargedResponse): string | null =>
-    whole.get(sessionId) ?? canonicalSkill(record.skill, names.aliases)
+  return ({ sessionId, run = sessionId, record }: ChargedResponse): string | null =>
+    whole.get(run) ?? canonicalSkill(record.skill, names.aliases)
 }
 
 /**

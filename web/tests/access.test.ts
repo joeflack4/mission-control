@@ -1,6 +1,7 @@
 // Every route, without a sign-in and with only a computer key.
 import { connect } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { collectorKey } from '../src/collector.ts'
 import { SECURITY_HEADERS } from '../src/http.ts'
 import { PAGES } from '../src/views/layout.ts'
 import { body, claim, response, session, startApp, type Reply, type TestApp } from './helpers.ts'
@@ -78,13 +79,14 @@ describe('without a sign-in, only these answer', () => {
     }
   })
 
-  it('the route for updates, only with POST and a key', async () => {
+  it.each(['/api/sync/updates', '/api/ingest', '/api/heartbeat'])('%s, only with POST and a key', async path => {
     for (const method of METHODS.filter(m => m !== 'POST')) {
-      expect((await app.ask({ method, path: '/api/sync/updates', key })).status).toBe(401)
+      expect((await app.ask({ method, path, key })).status).toBe(401)
+      expect((await app.ask({ method, path, key: collectorKey(key) })).status).toBe(401)
     }
-    expect((await app.ask({ method: 'POST', path: '/api/sync/updates', body: '{}' })).status).toBe(401)
+    expect((await app.ask({ method: 'POST', path, body: '{}' })).status).toBe(401)
     const cookie = await app.cookie()
-    expect((await app.ask({ method: 'POST', path: '/api/sync/updates', body: '{}', cookie, origin: true })).status).toBe(401)
+    expect((await app.ask({ method: 'POST', path, body: '{}', cookie, origin: true })).status).toBe(401)
   })
 
   it('has no inline script or style on any page', async () => {

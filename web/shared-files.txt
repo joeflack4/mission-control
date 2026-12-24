@@ -5,5 +5,7 @@ src/lib/claude-usage-report.ts
 src/lib/models.ts
 src/lib/project-needs/types.ts
 src/lib/provider-from-model.ts
+src/lib/secret-scanner.ts
+src/lib/sync/clean.ts
 src/lib/sync/schema.ts
 src/lib/token-pricing.ts

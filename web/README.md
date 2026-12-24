@@ -25,7 +25,9 @@ A computer that runs no dashboard can send its costs with the collector from
 page shows the computer's key in a second spelling for it (`sc_web_…`). A computer with both can use one entry.
 
 It posts to `/api/ingest` and `/api/heartbeat`. Only its fields are accepted ([src/collector.ts](src/collector.ts)).
-Session titles and Claude Code's own total are checked and not stored.
+Session titles and Claude Code's own total are checked and not stored. Names are cleaned as a dashboard cleans them:
+secrets are blanked, and one that looks like a path or an address is left out. An odd value, such as a time ahead of the
+clock, is corrected rather than refused, because the collector would stop there for good.
 
 **Counting once.** Both senders take a response's ID from the transcript's `message.id`. The computer that sends it first
 keeps it, so it is in the total once and under that computer in the split.
@@ -40,7 +42,7 @@ keeps it, so it is in the total once and under that computer in the split.
 The message format, pricing and cost grouping are the main app's own files, bundled at build time. The list is in
 [shared-files.txt](shared-files.txt), and a test fails if the build takes anything else from the main app.
 
-Sender and receiver must use the same version of the format (now 2). If they differ, the sending dashboard says so on its
+Sender and receiver must use the same version of the format (now 4). If they differ, the sending dashboard says so on its
 Computers page.
 
 ## Run it on one machine, with made-up data

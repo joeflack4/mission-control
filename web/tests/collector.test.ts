@@ -4,6 +4,7 @@
  */
 import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { sessionIdOf } from '@/lib/sync/clean'
 import { collectorKey } from '../src/collector.ts'
 import { body, response, session, startApp, type TestApp } from './helpers.ts'
 
@@ -47,7 +48,7 @@ describe('the collector', () => {
     ))
     expect([reply.status, JSON.parse(reply.text)]).toEqual([200, { sessions: 1, requests: 1 }])
     expect(await stored()).toEqual([{
-      id: 'm1', computer_id: id, session_id: 's1', subagent: true, model: 'claude-sonnet-5-6', skill: 'b:mail', task: 'nightly',
+      id: 'm1', computer_id: id, session_id: sessionIdOf('s1'), subagent: true, model: 'claude-sonnet-5-6', skill: 'b:mail', task: 'nightly',
       usage: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 30, cacheWrite1h: 20, webSearches: 2, fast: true, usOnly: true },
     }])
     expect(await app.db.query('SELECT * FROM sessions')).toEqual([])
@@ -71,6 +72,56 @@ describe('the collector', () => {
     expect((await stored()).map(r => [r.skill, r.model])).toEqual([['tidy', 'claude-sonnet-5-6'], [null, null]])
   })
 
+  it('blanks a secret in a name, and keeps no name that holds an address', async () => {
+    const secret = `ghp_${'a1'.repeat(20)}`
+    const reply = await ingest(batch(
+      [request('m1', { skill: `use ${secret}`, model: 'https://example.com/m' }), request('m2', { skill: 'see://demo' })],
+      [run('s1', { scheduled_task: `nightly ${secret}` })],
+    ))
+    expect(reply.status).toBe(200)
+    const kept = await stored()
+    expect(JSON.stringify(kept)).not.toContain(secret)
+    expect(kept.map(r => [r.skill, r.model])).toEqual([['use ghp_a1***REDACTED***1a1', null], [null, 'claude-sonnet-5-6']])
+    expect(kept[0].task).toBe('nightly ghp_a1***REDACTED***1a1')
+  })
+
+  it('takes a command of one word as its skill, and no command line', async () => {
+    expect((await ingest(batch([
+      request('m1', { skill: '/tidy' }), request('m2', { skill: '/commit fix login for Acme Corp' }), request('m3', { skill: '/a\u007fb' }),
+    ]))).status).toBe(200)
+    expect((await stored()).map(r => r.skill)).toEqual(['tidy', null, null])
+  })
+
+  // It would stop at any of these for good.
+  it('corrects an odd value it can really send, instead of refusing it', async () => {
+    const before = Date.now()
+    const reply = await ingest(batch([
+      request('m1', { skill: 'ti\u007fdy', ts: new Date(before + 3 * 86_400_000).toISOString(), agent_id: 'agent of \u00e9 (2)', speed: 'very fast' }),
+      request('m2', { ts: 'yesterday', input_tokens: -1, cache_read: 1e11, output_tokens: 1.5, web_searches: 2e6 }),
+    ], [run('s1', { started_at: '2026-01-01 10:00:00', claude_total: -1, title: 'a\u007fb' })]))
+    expect(reply.status).toBe(200)
+    const [first, second] = await app.db.query<{ at: number; skill: string; subagent: boolean; usage: Record<string, unknown> }>(
+      'SELECT at, skill, subagent, usage FROM responses ORDER BY id')
+    expect([first.skill, first.subagent, first.usage.fast]).toEqual(['ti dy', true, false])
+    expect(first.at).toBeGreaterThanOrEqual(before)
+    expect(first.at).toBeLessThanOrEqual(Date.now())
+    expect(second.at).toBe(0)
+    expect(second.usage).toMatchObject({ input: 0, cacheRead: 10_000_000_000, output: 1, webSearches: 1_000_000 })
+  })
+
+  it('hashes a session ID that is no UUID, as the dashboard does', async () => {
+    const uuid = '00000000-0000-4000-8000-000000000001'
+    await ingest(batch([request('m1', { session_id: 'agent-demo' }), request('m2', { session_id: uuid })]))
+    expect((await stored()).map(r => r.session_id)).toEqual([sessionIdOf('agent-demo'), uuid])
+    expect(sessionIdOf('agent-demo')).toMatch(/^h-[0-9a-f]{32}$/)
+  })
+
+  it('gives a model marked with its context size a price', async () => {
+    await ingest(batch([request('m1', { model: 'claude-sonnet-5-6[200k]' }), request('m2', { model: 'claude-sonnet-5-6[1m]-20261001' })]))
+    expect((await stored()).map(r => r.model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6-20261001'])
+    expect(await text('/cost')).toContain('Total cost $4.00')
+  })
+
   it('counts the length of a name by characters, as the collector cuts it', async () => {
     expect((await ingest(batch([request('m1', { skill: '\u{1F332}'.repeat(120) })]))).status).toBe(200)
     expect((await ingest(batch([request('m2', { skill: '\u{1F332}'.repeat(121) })]))).status).toBe(400)
@@ -87,15 +138,13 @@ describe('what is refused', () => {
     ['a missing list', { requests: [] }],
     ['a missing field', batch([{ ...request(), output_tokens: undefined } as never])],
     ['a number sent as text', batch([request('m1', { input_tokens: '5' })])],
-    ['negative tokens', batch([request('m1', { output_tokens: -1 })])],
-    ['too many tokens', batch([request('m1', { cache_read: 1e11 })])],
+    ['a time that is a number', batch([request('m1', { ts: 5 })])],
+    ['a time that is too long', batch([request('m1', { ts: secret.repeat(10) })])],
     ['an ID with a path', batch([request(`/Users/demo/${secret}`)])],
     ['an unknown source of a label', batch([request('m1', { label_source: secret })])],
     ['a skill that is too long', batch([request('m1', { skill: secret.repeat(20) })])],
     ['a task with control characters', batch([request()], [run('s1', { scheduled_task: `${secret}\u0000` })])],
     ['a title that is too long', batch([request()], [run('s1', { title: secret.repeat(20) })])],
-    ['a time that is not one', batch([request('m1', { ts: secret })])],
-    ['a time far in the future', batch([request('m1', { ts: new Date(Date.now() + 3 * 86_400_000).toISOString() })])],
     ['more than 1,000 requests', batch(Array.from({ length: 1001 }, (_, i) => request(`m${i}`)))],
     ['a body that is not an object', [secret]],
   ])('%s, without repeating it', async (_what, payload) => {
@@ -176,9 +225,10 @@ describe('a response that two computers report', () => {
   it('stays with its session when a fork of it arrives later', async () => {
     await ingest(batch([request('m1')], [run('s1', { scheduled_task: 'nightly' })]))
     await ingest(batch([request('m1', { session_id: 's2' }), request('m2', { session_id: 's2' })], [run('s2')]))
-    expect((await stored()).map(r => [r.id, r.session_id, r.task])).toEqual([['m1', 's1', 'nightly'], ['m2', 's2', null]])
+    expect((await stored()).map(r => [r.id, r.session_id, r.task]))
+      .toEqual([['m1', sessionIdOf('s1'), 'nightly'], ['m2', sessionIdOf('s2'), null]])
     // In memory too.
-    expect((await app.store.content()).responses.get('m1')!.sessionId).toBe('s1')
+    expect((await app.store.content()).responses.get('m1')!.sessionId).toBe(sessionIdOf('s1'))
   })
 
   it('takes a later change from the same computer and session', async () => {
