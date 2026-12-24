@@ -72,7 +72,7 @@ function changedProjects(): { projects: ProjectNeeds | null; hash: string } | nu
 export interface Preview {
   address: string
   counts: Record<Kind, { waiting: number; all: number }>
-  /** Whether the list for the Projects page would be sent. */
+  /** Whether the Agent Tasks list would be sent. */
   projects: boolean
   /** The first few items of the next request, exactly as they would be sent. */
   sample: Update
