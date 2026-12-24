@@ -249,6 +249,15 @@ if (!fs.existsSync(buildIdPath)) {
 
 const standaloneServerPath = findStandaloneServer(repoRoot)
 
+// The standalone build leaves out the browser's files, so pages wouldn't run without them.
+if (standaloneServerPath) {
+  const standaloneDir = path.dirname(standaloneServerPath)
+  for (const dir of [path.join('.next', 'static'), 'public']) {
+    const source = path.join(repoRoot, dir)
+    if (fs.existsSync(source)) fs.cpSync(source, path.join(standaloneDir, dir), { recursive: true })
+  }
+}
+
 app = standaloneServerPath && fs.existsSync(standaloneServerPath)
   ? spawn('node', [standaloneServerPath], {
       cwd: repoRoot,
