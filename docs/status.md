@@ -9,6 +9,7 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 | Area | Notes |
 |---|---|
 | Claims | Finds statements in Claude Code sessions that something is finished (pull requests, issues, commits, checks, pages, files) and, when you ask, checks them against GitHub, the web page or the disk. It misses claims worded in other ways, and a page that loads or a file that exists doesn't prove what's in it |
+| Projects | For each project: what needs you, its top issues in two sets (yours, and ones agents can do alone), and the agents working now. Also in the web version. Needs the project-needs skill for Claude Code, which isn't in this repo; the page shows its answer and is only as good as its last run |
 | Agent Tree | Shows Claude Code sessions and their sub-agents on this computer, with status, tokens and estimated cost |
 | Claude Code cost | A view on the Cost Tracker page shows cost by day, model, project and session, at API list prices. Added in [#29](https://github.com/joeflack4/mission-control-center/pull/29) |
 | Cost per skill | The same view splits the cost by Claude Code skill, in total and per day, and lets you join renamed skills. This computer only. The response in which Claude decides to use a skill counts as "No skill" except in scheduled runs, and a skill used late in a long conversation looks dearer |
