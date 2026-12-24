@@ -117,7 +117,7 @@
     "expandSidebar": "展开侧边栏",
     "more": "更多",
     "logout": "登出",
-    "projectNeeds": "项目"
+    "projectNeeds": "代理任务"
   },
   "settings": {
     "language": "语言",
@@ -2516,25 +2516,57 @@
     "projectsSame": "“项目”页面：无新内容"
   },
   "projectNeeds": {
-    "title": "项目",
-    "subtitle": "每个项目需要你做什么、代理可以自行完成什么，以及当前正在运行什么。",
+    "title": "代理任务",
+    "subtitle": "每个项目需要你做什么、代理可以自行完成什么，以及它们正在做什么。只有按“刷新”时才会更新。",
     "loading": "加载中...",
     "loadFailed": "无法加载。",
     "forbidden": "此工作区无法使用该页面。",
     "retry": "重试",
     "refresh": "刷新",
-    "refreshing": "正在刷新...",
+    "steps": {
+      "reading": "正在读取代理和 issue...",
+      "judging": "Claude 正在更新列表...",
+      "saving": "正在保存..."
+    },
+    "errors": {
+      "skill": "刷新失败。请查看服务器日志。",
+      "claude": "已读取代理，但 Claude 无法更新列表。请查看服务器日志。"
+    },
+    "changeFailed": "操作未成功。请重试。",
     "notInstalled": "此页面需要在本机的技能文件夹中安装 Claude Code 的 project-needs 技能。",
+    "never": "这里还没有内容。按“刷新”读取代理和 issue，然后由 Claude 写下需要你处理的事项。需要一两分钟，并会使用部分 Claude 套餐额度。",
     "summary": "{needs, plural, =0 {没有事项在等你} other {# 件事需要你}}，{running, plural, =0 {当前没有代理在工作} other {# 个代理正在工作}}",
     "lastRead": "上次读取：",
-    "toReview": "{count, plural, other {# 个代理}}有尚未列入此列表的新内容。在 Claude Code 中运行 /project-needs 即可更新。",
+    "newSince": "{count, plural, other {# 个代理}}有尚未列入此列表的新内容。",
+    "close": "关闭",
+    "expandAll": "全部展开",
+    "collapseAll": "全部收起",
+    "order": "顺序",
+    "orderHint": "拖动项目或使用箭头。立即保存。",
+    "moveUp": "上移 {project}",
+    "moveDown": "下移 {project}",
+    "done": "完成",
+    "counts": "{needs, plural, =0 {无需处理} other {# 件需要你}}{running, plural, =0 {} other {，# 个进行中}}",
+    "board": "看板",
     "needsYou": "需要你",
     "nothingWaiting": "没有已记录的事项在等你。",
+    "showAll": "显示全部",
+    "showLess": "收起",
     "issuesForYou": "需要你的 issue",
     "issuesForAgents": "代理可自行完成的 issue",
     "noIssues": "无。",
     "workingNow": "正在工作 ({count})",
-    "open": "打开",
-    "noProject": "无项目"
+    "noSummary": "暂无描述。下次刷新时会写入。",
+    "noProject": "无项目",
+    "back": "代理任务",
+    "notFound": "未找到。",
+    "needOpen": "需要你",
+    "needGone": "已不在列表中",
+    "askedBy": "提出者",
+    "seen": "首次出现：{first}。最近出现：{last}。",
+    "issuesIn": "{project} 的 issue",
+    "running": "上次刷新时正在工作",
+    "notRunning": "上次刷新时未在工作",
+    "history": "之前的工作"
   }
 }

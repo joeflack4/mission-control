@@ -1654,6 +1654,42 @@ const migrations: Migration[] = [
         CREATE TABLE IF NOT EXISTS sync_sent (kind TEXT NOT NULL, id TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (kind, id));
       `)
     }
+  },
+  {
+    id: '060_agent_tasks',
+    up(db: Database.Database) {
+      db.exec(`
+        -- Every refresh of the Agent Tasks page. Rows here are never removed.
+        CREATE TABLE IF NOT EXISTS project_reports (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          created_at INTEGER NOT NULL,
+          cost_usd REAL,
+          report TEXT NOT NULL
+        );
+        -- Everything a project needed, by the skill's own number, as it last was.
+        CREATE TABLE IF NOT EXISTS project_needs_seen (
+          id INTEGER PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          need TEXT NOT NULL,
+          first_seen_at INTEGER NOT NULL,
+          last_seen_at INTEGER NOT NULL
+        );
+        -- What each running agent was doing, a row for each piece of work.
+        CREATE TABLE IF NOT EXISTS agent_work (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          machine TEXT NOT NULL,
+          project TEXT,
+          summary TEXT,
+          detail TEXT,
+          first_seen_at INTEGER NOT NULL,
+          last_seen_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_work_session ON agent_work(session_id);
+        CREATE TABLE IF NOT EXISTS project_prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      `)
+    }
   }
 ]
 

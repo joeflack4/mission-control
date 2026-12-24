@@ -18,6 +18,7 @@ interface NavItem {
   priority: boolean // Show in mobile bottom bar
   essential?: boolean // Visible in Essential interface mode (default false)
   children?: NavItem[] // Nested sub-items (expandable parent)
+  ownPage?: boolean // A parent that is also a page, so it needs its own button where sub-items can't nest
 }
 
 interface NavGroup {
@@ -49,8 +50,10 @@ const navGroups: NavGroup[] = [
       { id: 'nodes', label: 'Nodes', icon: <NodesIcon />, priority: false },
       { id: 'exec-approvals', label: 'Approvals', icon: <ApprovalsIcon />, priority: false },
       { id: 'office', label: 'Office', icon: <OfficeIcon />, priority: false },
-      { id: 'project-needs', label: 'Projects', icon: <TasksIcon />, priority: false },
-      { id: 'agent-hierarchy', label: 'Agent Tree', icon: <OfficeIcon />, priority: false },
+      {
+        id: 'agent-hierarchy', label: 'Agent Tree', icon: <OfficeIcon />, priority: false, ownPage: true,
+        children: [{ id: 'project-needs', label: 'Agent Tasks', icon: <TasksIcon />, priority: false }],
+      },
       { id: 'claims', label: 'Claims', icon: <ApprovalsIcon />, priority: false },
       { id: 'computers', label: 'Computers', icon: <NodesIcon />, priority: false },
       { id: 'off-switch', label: 'Off switch', icon: <SecurityIcon />, priority: false },
@@ -154,7 +157,7 @@ export function NavRail() {
   }
   const isLocal = dashboardMode === 'local'
   const isAdmin = currentUser?.role === 'admin'
-  const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
+  const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set(['agent-hierarchy']))
 
   function toggleParent(id: string) {
     setExpandedParents(prev => {
@@ -334,6 +337,18 @@ export function NavRail() {
                       const childActive = item.children.some(c => activeTab === c.id)
                       if (!sidebarExpanded) {
                         // Collapsed mode: clicking parent navigates to first child
+                        if (item.ownPage) {
+                          return [item, ...item.children].map(page => (
+                            <NavButton
+                              key={page.id}
+                              item={page}
+                              active={activeTab === page.id}
+                              expanded={false}
+                              onClick={() => navigateToPanel(page.id)}
+                              onPrefetch={() => prefetchPanel(page.id)}
+                            />
+                          ))
+                        }
                         return (
                           <NavButton
                             key={item.id}
@@ -369,6 +384,8 @@ export function NavRail() {
                             </Button>
                             <button
                               onClick={(e) => { e.stopPropagation(); toggleParent(item.id) }}
+                              aria-label={item.label}
+                              aria-expanded={isParentExpanded}
                               className="px-1.5 py-1.5 rounded-r-lg hover:bg-secondary/50 transition-colors"
                             >
                               <svg
@@ -689,7 +706,7 @@ function MobileBottomSheet({ open, onClose, activeTab, navigateToPanel, groups }
 
               {/* 2-column grid — flatten nested children for mobile */}
               <div className="grid grid-cols-2 gap-1.5">
-                {group.items.flatMap(item => item.children ? item.children : [item]).map((item) => (
+                {group.items.flatMap(item => item.children ? (item.ownPage ? [item, ...item.children] : item.children) : [item]).map((item) => (
                   <Button
                     key={item.id}
                     variant="ghost"

@@ -4208,12 +4208,12 @@
         "tags": [
           "Sessions"
         ],
-        "summary": "What each project needs from its owner, its issues in two sets, and the agents running now",
-        "description": "Read with the project-needs skill for Claude Code on this computer. Without it, `installed` is false.",
+        "summary": "The last refresh: what each project needs from its owner, its issues in two sets, and the agents running then",
+        "description": "Read with the project-needs skill for Claude Code on this computer. Without it, `installed` is false. Reading changes nothing.",
         "operationId": "getProjectNeeds",
         "responses": {
           "200": {
-            "description": "The report, or that the skill is not installed"
+            "description": "The last refresh, and whether one is running"
           },
           "401": {
             "description": "Unauthorized"
@@ -4222,7 +4222,7 @@
             "description": "Forbidden"
           },
           "500": {
-            "description": "The skill failed"
+            "description": "Failed"
           }
         }
       },
@@ -4230,11 +4230,42 @@
         "tags": [
           "Sessions"
         ],
-        "summary": "The same, after asking GitHub for the issues again",
+        "summary": "Start a refresh",
+        "description": "Reads the agents and issues again and has Claude Code update the list, which uses tokens. One runs at a time. Ask with GET whether it is done.",
         "operationId": "refreshProjectNeeds",
         "responses": {
+          "202": {
+            "description": "Started, or already running"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "The skill is not installed"
+          },
+          "429": {
+            "description": "Too many requests"
+          },
+          "500": {
+            "description": "Failed"
+          }
+        }
+      }
+    },
+    "/api/claude/projects/new": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "How many agents said something new since the last refresh",
+        "description": "Reads this computer only. Changes no list and uses no tokens.",
+        "operationId": "countNewProjectNeeds",
+        "responses": {
           "200": {
-            "description": "The report, or that the skill is not installed"
+            "description": "The count"
           },
           "401": {
             "description": "Unauthorized"
@@ -4243,10 +4274,131 @@
             "description": "Forbidden"
           },
           "500": {
-            "description": "The skill failed"
+            "description": "Failed"
+          }
+        }
+      }
+    },
+    "/api/claude/projects/order": {
+      "put": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Set the order of the projects on the Agent Tasks page",
+        "operationId": "orderProjects",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order"
+                ],
+                "properties": {
+                  "order": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Not a list of project IDs"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "429": {
             "description": "Too many requests"
+          },
+          "500": {
+            "description": "Failed"
+          }
+        }
+      }
+    },
+    "/api/claude/projects/needs/{id}": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "One thing a project needs or needed, with the project's issues",
+        "operationId": "getProjectNeed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Failed"
+          }
+        }
+      }
+    },
+    "/api/claude/projects/work/{id}": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "What an agent is or was doing, and everything written down about it",
+        "operationId": "getAgentWork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The work and its history"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Failed"
           }
         }
       }
