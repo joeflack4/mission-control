@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { API_KEY_HEADER, createTestUser, deleteTestUser } from './helpers'
+import { API_KEY_HEADER, adminHeaders, createTestUser, deleteTestUser } from './helpers'
 
 test.describe('User Management', () => {
   const cleanup: number[] = []
@@ -28,7 +28,7 @@ test.describe('User Management', () => {
     cleanup.push(id)
 
     const res = await request.post('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: {
         username: first.user.username,
         password: 'e2e-testpass-123',
@@ -39,7 +39,7 @@ test.describe('User Management', () => {
 
   test('POST rejects missing username', async ({ request }) => {
     const res = await request.post('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: { password: 'testpass123' },
     })
     expect(res.status()).toBe(400)
@@ -47,10 +47,18 @@ test.describe('User Management', () => {
 
   test('POST rejects missing password', async ({ request }) => {
     const res = await request.post('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: { username: 'no-password-user' },
     })
     expect(res.status()).toBe(400)
+  })
+
+  test('POST refuses the API key', async ({ request }) => {
+    const res = await request.post('/api/auth/users', {
+      headers: API_KEY_HEADER,
+      data: { username: 'key-made-user', password: 'e2e-testpass-123', role: 'admin' },
+    })
+    expect(res.status()).toBe(403)
   })
 
   // ── GET /api/auth/users ──────────────────────
@@ -70,7 +78,7 @@ test.describe('User Management', () => {
     cleanup.push(id)
 
     const res = await request.put('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: { id, display_name: 'Updated Name', role: 'viewer' },
     })
     expect(res.status()).toBe(200)
@@ -81,7 +89,7 @@ test.describe('User Management', () => {
 
   test('PUT returns 404 for missing user', async ({ request }) => {
     const res = await request.put('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: { id: 999999, display_name: 'nope' },
     })
     expect(res.status()).toBe(404)
@@ -93,7 +101,7 @@ test.describe('User Management', () => {
     const { id } = await createTestUser(request)
 
     const res = await request.delete('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: { id },
     })
     expect(res.status()).toBe(200)
@@ -103,7 +111,7 @@ test.describe('User Management', () => {
 
   test('DELETE returns 404 for missing user', async ({ request }) => {
     const res = await request.delete('/api/auth/users', {
-      headers: API_KEY_HEADER,
+      headers: await adminHeaders(),
       data: { id: 999999 },
     })
     expect(res.status()).toBe(404)

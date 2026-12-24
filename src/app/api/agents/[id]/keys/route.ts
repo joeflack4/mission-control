@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/auth'
 import { getDatabase } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { denyKeys } from '@/lib/signed-in'
 
 const ALLOWED_SCOPES = new Set([
   'viewer',
@@ -129,6 +130,8 @@ export async function POST(
 ) {
   const auth = requireRole(request, 'admin')
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const keyDenied = denyKeys(auth.user)
+  if (keyDenied) return keyDenied
 
   try {
     const db = getDatabase()

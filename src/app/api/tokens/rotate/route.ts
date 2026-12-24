@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto'
 import { requireRole, hashApiKey } from '@/lib/auth'
 import { getDatabase, logAuditEvent } from '@/lib/db'
 import { identitySecurityMutationLimiter } from '@/lib/rate-limit'
+import { denyKeys } from '@/lib/signed-in'
 
 interface ApiKeyHashRow {
   updated_by: string | null
@@ -75,6 +76,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = requireRole(request, 'admin')
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const keyDenied = denyKeys(auth.user)
+  if (keyDenied) return keyDenied
 
   const rateCheck = identitySecurityMutationLimiter(`${auth.user.tenant_id ?? 1}:${auth.user.workspace_id ?? 1}:${auth.user.id}:api-key`)
   if (rateCheck) return rateCheck

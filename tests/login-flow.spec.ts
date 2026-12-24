@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { adminHeaders } from './helpers'
 
 /**
  * E2E smoke test — Login flow and session auth
@@ -6,7 +7,6 @@ import { test, expect } from '@playwright/test'
  */
 
 test.describe('Login Flow', () => {
-  const TEST_API_KEY = process.env.API_KEY || 'test-api-key-e2e-12345'
   const TEST_PASS = 'testpass1234!'
   const TEST_USER = `login-e2e-${Date.now()}`
 
@@ -18,9 +18,7 @@ test.describe('Login Flow', () => {
         display_name: 'Login E2E User',
         role: 'admin',
       },
-      headers: {
-        'x-api-key': TEST_API_KEY,
-      },
+      headers: await adminHeaders(),
     })
 
     expect([201, 409]).toContain(createRes.status())

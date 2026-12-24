@@ -1,9 +1,31 @@
-import { APIRequestContext } from '@playwright/test'
+import { APIRequestContext, request as playwrightRequest } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 export const API_KEY_HEADER: Record<string, string> = {
   'x-api-key': 'test-api-key-e2e-12345',
   'Content-Type': 'application/json',
+}
+
+let adminCookie: Promise<string> | undefined
+
+/**
+ * Headers of a signed-in admin, for what keys may not do (users, keys). Signs in once for
+ * each worker, in a context of its own, so that no test keeps the session by accident.
+ */
+export async function adminHeaders(): Promise<Record<string, string>> {
+  adminCookie ??= (async () => {
+    const context = await playwrightRequest.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:3005' })
+    const res = await context.post('/api/auth/login', {
+      // Its own sign-in rate limit, so that it doesn't use up the one the login tests share.
+      headers: { 'x-real-ip': '10.66.66.1' },
+      data: { username: process.env.AUTH_USER || 'testadmin', password: process.env.AUTH_PASS || 'testpass1234!' },
+    })
+    const cookie = /(?:__Host-)?mc-session=[^;]+/.exec(res.headers()['set-cookie'] || '')?.[0]
+    await context.dispose()
+    if (!cookie) throw new Error(`The test admin could not sign in (HTTP ${res.status()})`)
+    return cookie
+  })()
+  return { cookie: await adminCookie, 'Content-Type': 'application/json' }
 }
 
 function uid() {
@@ -151,7 +173,7 @@ export async function createTestUser(
 ) {
   const username = `e2e-user-${uid()}`
   const res = await request.post('/api/auth/users', {
-    headers: API_KEY_HEADER,
+    headers: await adminHeaders(),
     data: { username, password: 'e2e-testpass-123', display_name: username, ...overrides },
   })
   const body = await res.json()
@@ -160,7 +182,7 @@ export async function createTestUser(
 
 export async function deleteTestUser(request: APIRequestContext, id: number) {
   return request.delete('/api/auth/users', {
-    headers: API_KEY_HEADER,
+    headers: await adminHeaders(),
     data: { id },
   })
 }
