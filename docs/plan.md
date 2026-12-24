@@ -31,7 +31,7 @@ Claims an agent makes are checked against the real thing, without asking a model
 - **Done.** Give each a result: **confirmed**, **contradicted**, or **couldn't check**. Never count "couldn't check" as success.
 - **Done.** Main number: how many claims were made, and how many were confirmed.
 - Not done: cost per confirmed result.
-- Not done: tasks on the board can carry their own checks. A task isn't done until they pass. The AI reviewer's opinion is shown separately.
+- **Done.** Tasks on the board can carry their own checks: a pull request is merged, an issue is closed, a pull request's checks passed, a web page loads, or a file exists. A task with checks isn't done until all are confirmed, however it is moved. The AI reviewer's opinion is shown separately.
 - Not done: evaluation scores show "no data" when there is none, or go away.
 
 **Limits:** it finds only the kinds of claims it knows. The first version covers GitHub, web pages and files.
