@@ -44,6 +44,7 @@ beforeEach(async () => {
   vi.stubEnv('MC_CLAUDE_HOME', home)
   vi.stubEnv('MISSION_CONTROL_DATA_DIR', path.join(root, 'data'))
   vi.stubEnv('MC_SYNC_RECEIVE', '1')
+  vi.stubEnv('MC_SYNC_ALLOW_LOCAL_HTTP', '1')
   vi.resetModules()
   send = await import('@/lib/sync/send')
   settings = await import('@/lib/sync/settings')
@@ -150,6 +151,15 @@ describe('sender to receiver', () => {
     expect(await send.runSync()).toMatchObject({ lastError: { code: 'not_set_up' }, lastSent: 0 })
     settings.changeSettings({ key })
     expect((await send.runSync())!.lastSent).toBe(first!.lastSent)
+  })
+
+  it('does not send over plain http to an address saved while testing was on', async () => {
+    demoHome()
+    for (const value of ['', '0', 'true']) {
+      vi.stubEnv('MC_SYNC_ALLOW_LOCAL_HTTP', value)
+      expect(await send.runSync()).toMatchObject({ lastError: { code: 'not_set_up' }, lastSent: 0 })
+    }
+    expect(arrived).toHaveLength(0)
   })
 
   it('never follows a redirect', async () => {
@@ -381,5 +391,11 @@ describe('address rules', () => {
     'https://hub.example.com/?q=1', 'https://hub.example.com/#x', 'http://127.0.0.1@hub.example.com', '',
   ])('refuses %j', raw => {
     expect(settings.parseAddress(raw)).toBeNull()
+  })
+
+  it.each(['http://127.0.0.1:3223', 'http://localhost:3223'])('takes %s only with the testing switch', raw => {
+    vi.stubEnv('MC_SYNC_ALLOW_LOCAL_HTTP', '')
+    expect(settings.parseAddress(raw)).toBeNull()
+    expect(settings.parseAddress('https://hub.example.com')).toBe('https://hub.example.com')
   })
 })

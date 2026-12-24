@@ -46,8 +46,11 @@ dashboard with a made-up Claude home and point it at the web app:
 
 ```bash
 node scripts/demo/make-claude-home.mjs /tmp/demo-claude
-MC_CLAUDE_HOME=/tmp/demo-claude MISSION_CONTROL_DATA_DIR=/tmp/demo-data pnpm dev
+MC_SYNC_ALLOW_LOCAL_HTTP=1 MC_CLAUDE_HOME=/tmp/demo-claude MISSION_CONTROL_DATA_DIR=/tmp/demo-data pnpm dev
 ```
+
+`MC_SYNC_ALLOW_LOCAL_HTTP=1` lets the dashboard send over plain http to this computer. It is for testing only: any
+program listening on that port gets the key.
 
 In the dashboard: Computers, "Send from this computer", address `http://127.0.0.1:3232`, the key, Save, Sync now.
 

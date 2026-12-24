@@ -38,8 +38,9 @@ export const readLastSync = (): LastSync =>
   readState<LastSync>('last', { lastAttemptAt: null, lastSuccessAt: null, lastError: null, lastSent: 0 })
 
 /**
- * The address of the other copy, as its origin. Only https, except for this computer
- * itself (for testing). Null when it isn't acceptable.
+ * The address of the other copy, as its origin. Only https. For testing, plain http to this
+ * computer itself is taken too, when MC_SYNC_ALLOW_LOCAL_HTTP=1: any program listening on
+ * that port gets the key. Null when it isn't acceptable.
  */
 export function parseAddress(raw: string): string | null {
   let url: URL
@@ -48,7 +49,7 @@ export function parseAddress(raw: string): string | null {
   } catch {
     return null
   }
-  const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
+  const local = process.env.MC_SYNC_ALLOW_LOCAL_HTTP === '1' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') return null
   return url.origin

@@ -375,7 +375,7 @@ describe('who can manage computers and settings', () => {
     expect(state.audit).toEqual([expect.objectContaining({ action: 'sync_address_changed', detail: { address: 'https://hub.example.com' } })])
     expect(JSON.stringify(db.prepare('SELECT * FROM sync_state').all())).not.toContain(key)
 
-    for (const bad of [{ address: 'http://hub.example.com' }, { key: 'mc_abc' }, { intervalMinutes: 1 }, { extra: 1 },
+    for (const bad of [{ address: 'http://hub.example.com' }, { address: 'http://127.0.0.1:3232' }, { key: 'mc_abc' }, { intervalMinutes: 1 }, { extra: 1 },
       { serviceToken: { clientId: 'a b', clientSecret: 'x' } }, { serviceToken: { Authorization: 'x' } }]) {
       expect((await put(bad)).status, JSON.stringify(bad)).toBe(400)
     }

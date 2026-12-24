@@ -12,7 +12,7 @@ import { projectsToSend } from '@/lib/project-needs'
 import { MAX_ITEMS, SYNC_VERSION, type ProjectNeeds, type Update } from './schema'
 import { loadSecrets, type SyncSecrets } from './secrets'
 import {
-  readAddress, readGeneration, readInterval, readLastSync, writeState,
+  parseAddress, readAddress, readGeneration, readInterval, readLastSync, writeState,
   type LastSync, type SyncErrorCode,
 } from './settings'
 
@@ -160,7 +160,8 @@ async function run(options: SyncOptions): Promise<LastSync> {
     // Read once, so that a change during the sync can't pair an old key with a new address.
     const address = readAddress()
     const secrets = loadSecrets()
-    if (!address || !secrets.key) throw new SyncError('not_set_up')
+    // Checked again here: an address saved earlier may not be acceptable now.
+    if (!parseAddress(address) || !secrets.key) throw new SyncError('not_set_up')
 
     let pending: Pending[]
     let projects: ReturnType<typeof changedProjects>
