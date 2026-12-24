@@ -128,8 +128,8 @@ describe('the same totals as the main app', () => {
   })
 
   it('shows the projects the skill listed', async () => {
-    const shown = (await app.ask({ path: '/projects', cookie: await app.cookie() })).text
-    for (const words of ['Tide Tables', 'Choose a map provider', 'Issues agents can do on their own', 'Working now (2)', 'Weekend reading list']) {
+    const shown = (await app.ask({ path: '/tasks', cookie: await app.cookie() })).text
+    for (const words of ['Tide Tables', 'Choose a map provider', 'Issues agents can do on their own', 'Working (2)', 'Weekend reading list', 'Keeps tide charts for a week']) {
       expect(shown).toContain(words)
     }
   })

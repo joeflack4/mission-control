@@ -293,7 +293,7 @@ describe('the text', () => {
       needs: Array.from({ length: 20 }, (_, i) => ({ id: i, title: 'n'.repeat(300), detail: 'd'.repeat(600), link: null, agents: [] })),
     })
     const made = lib.toProjectNeeds({ machines: [], toReview: 0, working: [], projects: [...Array.from({ length: 50 }, (_, i) => big(`Side ${i}`, false)), big('Main', true)] }, ['Side 3'])
-    expect(JSON.stringify(made).length).toBeLessThanOrEqual(200_000)
+    expect(JSON.stringify(made).length).toBeLessThanOrEqual(400_000)
     expect([made.projects[0].name, made.projects.at(-1)!.name]).toEqual(['Side 3', 'Main'])
   })
 })

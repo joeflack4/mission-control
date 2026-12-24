@@ -2510,10 +2510,10 @@
     "sentText": "ID et titres de session, le nom du dernier dossier, le modèle, l’état et les heures. Pour chaque réponse : ID, session, heure, modèle, jetons, paramètres de prix, skill et tâche planifiée. Pour chaque affirmation : ID, session, type, résultat, heure, raison, lien GitHub et la mention « Pas une affirmation ».",
     "neverTitle": "Jamais envoyé",
     "neverText": "Prompts, réponses, commandes, contenu des fichiers, phrase d’une affirmation, chemins complets, noms d’utilisateur, variables d’environnement, clés et mots de passe. Le titre d’une session est envoyé : n’y mettez rien de privé.",
-    "projectsTitle": "Envoyé pour la page Projets",
-    "projectsText": "Avec le skill project-needs : noms et liens des projets, ce que chacun attend de vous, ses principales issues et les titres des agents en cours. Claude écrit ce qu’un projet attend de vous en une ou deux phrases, d’après vos conversations.",
-    "projectsWaiting": "Page Projets : à envoyer",
-    "projectsSame": "Page Projets : rien de nouveau"
+    "projectsTitle": "Envoyé pour Tâches des agents",
+    "projectsText": "Avec le skill project-needs : noms et liens des projets, ce que chacun attend de vous, ses principales issues avec le début de leur texte, et les agents en cours avec ce qu’ils font. Claude écrit ces phrases d’après vos conversations. État à votre dernière actualisation.",
+    "projectsWaiting": "Tâches des agents : à envoyer",
+    "projectsSame": "Tâches des agents : rien de nouveau"
   },
   "projectNeeds": {
     "title": "Tâches des agents",

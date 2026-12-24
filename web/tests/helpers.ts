@@ -175,15 +175,15 @@ export const claim = (id = 'c1', extra: object = {}) => ({
   evidenceUrl: 'https://github.com/demo-lab/app/pull/1', dismissed: false, ...extra,
 })
 export const projectNeeds = (extra: object = {}, project: object = {}) => ({
-  machines: [{ name: 'laptop', at: null }, { name: 'desktop', at: Date.now() - 5_400_000 }], toReview: 0,
+  machines: [{ name: 'laptop', at: Date.now() }, { name: 'desktop', at: Date.now() - 5_400_000 }], toReview: 0,
   projects: [{
     name: 'Tide Tables', main: true, link: 'https://github.com/demo-lab/tide-tables',
-    needs: [{ title: 'Choose a map provider', detail: 'The agent suggests A.', link: 'https://github.com/demo-lab/tide-tables/issues/14' }],
-    issuesForYou: [{ ref: '#14', title: 'Pick a map provider', link: 'https://github.com/demo-lab/tide-tables/issues/14', priority: 'high' }],
-    issuesForAgents: [{ ref: '#17', title: 'Cache tide charts', link: null, priority: null }],
-    working: [{ title: 'Tide chart cache', machine: 'laptop' }],
+    needs: [{ id: 1, title: 'Choose a map provider', detail: 'The agent suggests A.', link: 'https://github.com/demo-lab/tide-tables/issues/14', agents: [{ title: 'Tide chart cache', machine: 'laptop' }] }],
+    issuesForYou: [{ ref: '#14', title: 'Pick a map provider', link: 'https://github.com/demo-lab/tide-tables/issues/14', priority: 'high', body: 'Two are left.' }],
+    issuesForAgents: [{ ref: '#17', title: 'Cache tide charts', link: null, priority: null, body: null }],
+    working: [{ id: 5, title: 'Tide chart cache', machine: 'laptop', summary: 'Builds the cache.', detail: 'Tests come next.' }],
     ...project,
   }],
   working: [], ...extra,
 })
-export const body = (parts: object = {}) => ({ version: 3, responses: [], sessions: [], claims: [], ...parts })
+export const body = (parts: object = {}) => ({ version: 4, responses: [], sessions: [], claims: [], ...parts })

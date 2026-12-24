@@ -2510,10 +2510,10 @@
     "sentText": "工作階段 ID 和標題、最末層資料夾名稱、模型、狀態和時間。每則回應：ID、工作階段、時間、模型、token 數、計價參數、技能和排程任務名稱。每則聲明：ID、工作階段、類型、結果、時間、原因、GitHub 連結及是否標記為「不是聲明」。",
     "neverTitle": "從不傳送",
     "neverText": "提示詞、回覆、指令、檔案內容、聲明原句、完整路徑、使用者名稱、環境變數、金鑰和密碼。工作階段標題會傳送，請勿在標題中寫入隱私資訊。",
-    "projectsTitle": "為「專案」頁面傳送的內容",
-    "projectsText": "如果裝有 project-needs 技能：專案名稱和連結、每個專案需要你做什麼、主要 issue，以及執行中代理的標題。專案需要你做什麼由 Claude 根據你的對話寫成一兩句話。",
-    "projectsWaiting": "「專案」頁面：待傳送",
-    "projectsSame": "「專案」頁面：無新內容"
+    "projectsTitle": "為「代理任務」傳送的內容",
+    "projectsText": "如果裝有 project-needs 技能：專案名稱和連結、每個專案需要你做什麼、主要 issue 及其內文開頭，以及執行中的代理和它們正在做的事。這些句子由 Claude 根據你的對話寫成。內容以上次重新整理為準。",
+    "projectsWaiting": "代理任務：待傳送",
+    "projectsSame": "代理任務：無新內容"
   },
   "projectNeeds": {
     "title": "代理任務",

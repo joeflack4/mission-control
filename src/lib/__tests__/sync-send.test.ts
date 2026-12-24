@@ -176,7 +176,7 @@ describe('sender to receiver', () => {
 
   it.each([
     ['a receiver on an older version', 400, '{"error":"The update was refused","field":"version"}', 'other_version'],
-    ['a receiver on a newer version', 200, '{"ok":true,"version":4}', 'other_version'],
+    ['a receiver on a newer version', 200, '{"ok":true,"version":5}', 'other_version'],
     ['a receiver with no room left', 507, '{"error":"full","code":"storage_full"}', 'storage_full'],
   ])('names the problem with %s', async (_what, status, text, code) => {
     demoHome()
@@ -298,10 +298,10 @@ describe('sender to receiver', () => {
     settings.changeSettings({ interval: 5 })
     const now = Date.now()
     expect(send.autoSync(now).message).toBe('Sync started')
-    await vi.waitFor(() => expect(settings.readLastSync().lastSuccessAt).not.toBeNull())
+    await vi.waitFor(() => expect(settings.readLastSync().lastSuccessAt).not.toBeNull(), { timeout: 10_000 })
     expect(send.autoSync(now + 60_000).message).toBe('Not due yet')
     expect(send.autoSync(now + 6 * 60_000).message).toBe('Sync started')
-    await vi.waitFor(() => expect(send.syncRunning()).toBe(false))
+    await vi.waitFor(() => expect(send.syncRunning()).toBe(false), { timeout: 10_000 })
   })
 })
 

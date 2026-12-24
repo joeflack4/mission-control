@@ -24,7 +24,7 @@ const full = () => body({ sessions: [session()], responses: [response()], claims
 describe('the key', () => {
   it('stores an update, and says what it took', async () => {
     const reply = await app.update(key, full())
-    expect([reply.status, JSON.parse(reply.text)]).toEqual([200, { ok: true, version: 3, received: { responses: 1, sessions: 1, claims: 1 } }])
+    expect([reply.status, JSON.parse(reply.text)]).toEqual([200, { ok: true, version: 4, received: { responses: 1, sessions: 1, claims: 1 } }])
     expect(await rows()).toBe(3)
   })
 
@@ -98,7 +98,7 @@ describe('the format', () => {
   it.each([
     ['another top-level field', body({ computer: 'x' })],
     ['a field inside usage', body({ responses: [response('m1', { usage: { ...usage, prompt: 'x' } })] })],
-    ['a missing list', { version: 3, responses: [], sessions: [] }],
+    ['a missing list', { version: 4, responses: [], sessions: [] }],
     ['a missing field', body({ sessions: [{ id: 's1' }] })],
     ['a session without needsInput', body({ sessions: [{ ...session(), needsInput: undefined }] })],
     ['unread sent as a number', body({ sessions: [session('s1', { unread: 1 })] })],
@@ -125,8 +125,8 @@ describe('the format', () => {
     ['an unlisted field in a project', body({ projects: projectNeeds({}, { cwd: 'x' }) })],
     ['a script link in a project', body({ projects: projectNeeds({}, { link: 'javascript:alert(1)' }) })],
     ['a link with a query in a project', body({ projects: projectNeeds({}, { link: 'https://example.com/?token=x' }) })],
-    ['an issue that is not a number', body({ projects: projectNeeds({}, { issuesForYou: [{ ref: 'demo-lab/app#1', title: 'x', link: null, priority: null }] }) })],
-    ['too long a need', body({ projects: projectNeeds({}, { needs: [{ title: 'x', detail: 'd'.repeat(601), link: null }] }) })],
+    ['an issue that is not a number', body({ projects: projectNeeds({}, { issuesForYou: [{ ref: 'demo-lab/app#1', title: 'x', link: null, priority: null, body: null }] }) })],
+    ['too long a need', body({ projects: projectNeeds({}, { needs: [{ id: 1, title: 'x', detail: 'd'.repeat(601), link: null, agents: [] }] }) })],
     ['too many projects', body({ projects: { ...projectNeeds(), projects: Array(61).fill(projectNeeds().projects[0]) } })],
     ['a body that is not an object', [1]],
     ['null', null],
@@ -136,10 +136,10 @@ describe('the format', () => {
   })
 
   it('refuses what is not JSON', async () => {
-    expect((await app.update(key, '{"version":3,')).status).toBe(400)
+    expect((await app.update(key, '{"version":4,')).status).toBe(400)
   })
 
-  it.each([1, 2, 4, '3', null])('says when the sender uses version %s', async version => {
+  it.each([1, 3, 5, '4', null])('says when the sender uses version %s', async version => {
     const reply = await app.update(key, { ...full(), version })
     expect(reply.status).toBe(400)
     expect(JSON.parse(reply.text)).toMatchObject({ code: 'version', field: 'version', error: expect.stringContaining('Update the older') })
@@ -147,7 +147,7 @@ describe('the format', () => {
   })
 
   it('refuses over 4 MB', async () => {
-    expect((await app.update(key, `{"version":3,"x":"${'a'.repeat(4 * 1024 * 1024)}"}`)).status).toBe(413)
+    expect((await app.update(key, `{"version":4,"x":"${'a'.repeat(4 * 1024 * 1024)}"}`)).status).toBe(413)
     // Without a stated length too.
     const reply = await new Promise<number>(resolve => {
       import('node:http').then(({ request }) => {

@@ -2510,10 +2510,10 @@
     "sentText": "会话 ID 和标题、末级文件夹名、模型、状态和时间。每个响应：ID、会话、时间、模型、token 数、计价参数、技能和定时任务名称。每条声明：ID、会话、类型、结果、时间、原因、GitHub 链接以及是否标记为“不是声明”。",
     "neverTitle": "从不发送",
     "neverText": "提示词、回复、命令、文件内容、声明原句、完整路径、用户名、环境变量、密钥和密码。会话标题会发送，请勿在标题中写入隐私信息。",
-    "projectsTitle": "为“项目”页面发送的内容",
-    "projectsText": "如果装有 project-needs 技能：项目名称和链接、每个项目需要你做什么、主要 issue，以及运行中代理的标题。项目需要你做什么由 Claude 根据你的对话写成一两句话。",
-    "projectsWaiting": "“项目”页面：待发送",
-    "projectsSame": "“项目”页面：无新内容"
+    "projectsTitle": "为“代理任务”发送的内容",
+    "projectsText": "如果装有 project-needs 技能：项目名称和链接、每个项目需要你做什么、主要 issue 及其正文开头，以及运行中的代理和它们正在做的事。这些句子由 Claude 根据你的对话写成。内容以上次刷新为准。",
+    "projectsWaiting": "代理任务：待发送",
+    "projectsSame": "代理任务：无新内容"
   },
   "projectNeeds": {
     "title": "代理任务",

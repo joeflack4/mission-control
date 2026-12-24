@@ -150,14 +150,31 @@ textarea {
 .columns .plot svg { flex: 1; min-width: 0; display: block; }
 .scale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11px; line-height: 1; color: var(--muted); min-width: 34px; }
 figcaption { display: flex; justify-content: space-between; margin: 6px 0 0 42px; font-size: 11px; color: var(--muted); }
-.needs { border: 1px solid var(--warn); border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
-.needs h3, .issues h3 { font-size: 12px; margin: 0 0 4px; color: var(--muted); }
-.needs h3 { color: var(--warn); }
-.needs ul, .issues ul, .working ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 14px; }
-.needs p, .issues p { margin: 0; font-size: 14px; }
-.issues { display: grid; gap: 12px; margin: 10px 0; }
-.small { color: var(--muted); font-size: 12px; }
-.working summary { font-size: 14px; color: var(--foreground); padding: 8px 0; }
+.project { padding: 0; margin: 12px 0; }
+.project > summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 12px 14px; font-size: 16px; font-weight: 700; color: var(--foreground); list-style: none; }
+.project > summary::-webkit-details-marker { display: none; }
+.project > summary::before { content: "\\25B8"; color: var(--muted); }
+.project[open] > summary::before { content: "\\25BE"; }
+.project > div { padding: 0 14px 14px; }
+.tasks h3 { font-size: 12px; margin: 12px 0 4px; color: var(--muted); }
+.tasks ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 14px; }
+.tasks p { margin: 2px 0; font-size: 14px; }
+.issues { display: grid; gap: 0 16px; }
+.small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.long summary { font-size: 14px; padding: 0; list-style: none; color: var(--foreground); }
+.long summary::-webkit-details-marker, .long[open] .short, .long:not([open]) .full { display: none; }
+.working { margin-top: 12px; }
+.working > summary { font-size: 14px; color: var(--foreground); padding: 8px 0; }
+/* No scripts here: a box that is ticked hides its notice, and the totals leave by themselves. */
+.notice { position: relative; border: 1px solid var(--primary); border-radius: 8px; padding: 10px 44px 10px 12px; margin: 12px 0; font-size: 14px; }
+.notice.warn { border-color: var(--warn); }
+.notice p { margin: 0; }
+.notice:has(input:checked) { display: none; }
+.notice input:not([type=hidden]) { position: absolute; top: 0; right: 0; width: 44px; height: 40px; margin: 0; opacity: 0; cursor: pointer; }
+.notice span[aria-hidden] { position: absolute; top: 9px; right: 16px; color: var(--muted); pointer-events: none; }
+.notice input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.brief { animation: leave 0.4s 10s forwards; }
+@keyframes leave { to { opacity: 0; visibility: hidden; height: 0; margin: 0; padding: 0; border-width: 0; } }
 details summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 4px 0; border-bottom: 1px solid var(--border); }
@@ -172,7 +189,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
   .tiles { grid-template-columns: repeat(4, 1fr); }
   .tile.lead { grid-column: auto; }
   .tile.lead dd:not(.detail) { font-size: 22px; }
-  .issues { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .issues { grid-template-columns: 1fr 1fr; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .pair section { margin: 0; }
 }

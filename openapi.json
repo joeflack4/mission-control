@@ -3035,7 +3035,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "version": {
-                    "const": 3
+                    "const": 4
                   },
                   "responses": {
                     "type": "array",
@@ -3217,10 +3217,7 @@
                               "type": "string"
                             },
                             "at": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ]
+                              "type": "integer"
                             }
                           },
                           "required": [
@@ -3258,6 +3255,9 @@
                                 "type": "object",
                                 "additionalProperties": false,
                                 "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
                                   "title": {
                                     "type": "string"
                                   },
@@ -3272,12 +3272,34 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "agents": {
+                                    "type": "array",
+                                    "maxItems": 10,
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "machine": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "title",
+                                        "machine"
+                                      ]
+                                    }
                                   }
                                 },
                                 "required": [
+                                  "id",
                                   "title",
                                   "detail",
-                                  "link"
+                                  "link",
+                                  "agents"
                                 ]
                               }
                             },
@@ -3305,13 +3327,20 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "body": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "ref",
                                   "title",
                                   "link",
-                                  "priority"
+                                  "priority",
+                                  "body"
                                 ]
                               }
                             },
@@ -3339,13 +3368,20 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "body": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "ref",
                                   "title",
                                   "link",
-                                  "priority"
+                                  "priority",
+                                  "body"
                                 ]
                               }
                             },
@@ -3356,16 +3392,34 @@
                                 "type": "object",
                                 "additionalProperties": false,
                                 "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
                                   "title": {
                                     "type": "string"
                                   },
                                   "machine": {
                                     "type": "string"
+                                  },
+                                  "summary": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "detail": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
+                                  "id",
                                   "title",
-                                  "machine"
+                                  "machine",
+                                  "summary",
+                                  "detail"
                                 ]
                               }
                             }
@@ -3388,16 +3442,34 @@
                           "type": "object",
                           "additionalProperties": false,
                           "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
                             "title": {
                               "type": "string"
                             },
                             "machine": {
                               "type": "string"
+                            },
+                            "summary": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "detail": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
+                            "id",
                             "title",
-                            "machine"
+                            "machine",
+                            "summary",
+                            "detail"
                           ]
                         }
                       }

@@ -33,14 +33,14 @@ describe('text from a computer', () => {
       sessions: [session('s1', { title: evil, project: '<b>proj' })],
       responses: [response('m1', { skill: '<svg onload=alert(3)>', model: '<i>model</i>' }), response('m2', { model: 'claude-sonnet-5-6', skill: '"><script>x' })],
       claims: [claim('c1', { reason: evil.slice(0, 40), evidenceUrl: 'https://github.com/a/b#"><script>' })],
-      projects: projectNeeds({ working: [{ title: evil, machine: '<i>model</i>' }] }, {
-        name: evil, link: 'https://github.com/a/b#"><script>', needs: [{ title: evil, detail: evil, link: null }],
-        issuesForYou: [{ ref: '#1', title: evil, link: null, priority: '<b>proj' }],
+      projects: projectNeeds({ working: [{ id: 9, title: evil, machine: '<i>model</i>', summary: evil, detail: evil }] }, {
+        name: evil, link: 'https://github.com/a/b#"><script>', needs: [{ id: 8, title: evil, detail: evil.repeat(4), link: null, agents: [{ title: evil, machine: '<i>model</i>' }] }],
+        issuesForYou: [{ ref: '#1', title: evil, link: null, priority: '<b>proj', body: evil }],
       }),
     }))
     expect([first.status, second.status]).toEqual([200, 200])
     let all = ''
-    for (const path of ['/', '/projects', '/cost', '/skills', '/claims', '/computers']) all += await page(path)
+    for (const path of ['/', '/tasks', '/tasks?need=8', '/tasks?work=9', '/cost', '/skills', '/claims', '/computers']) all += await page(path)
     for (const raw of ['<script', '<img', '<b>proj', '<svg onload', '<i>model']) expect(all).not.toContain(raw)
     expect(all).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(all).toContain('&lt;b&gt;proj')
@@ -50,48 +50,73 @@ describe('text from a computer', () => {
   })
 })
 
-describe('the Projects page', () => {
-  it('shows what needs you, the issues in two sets, and running agents closed until opened', async () => {
-    expect(text(await page('/projects'))).toContain('No list of projects yet')
-    await app.update(key, body({ projects: projectNeeds({ toReview: 2, working: [{ title: 'Reading list', machine: 'laptop' }] }) }))
-    const html = await page('/projects')
+describe('the Agent Tasks page', () => {
+  it('shows what needs you, the issues in two sets, and what agents do, closed until opened', async () => {
+    expect(text(await page('/tasks'))).toContain('Nothing here yet')
+    await app.update(key, body({ projects: projectNeeds({ toReview: 2, working: [{ id: 6, title: 'Reading list', machine: 'laptop', summary: null, detail: null }] }) }))
+    const html = await page('/tasks')
     const shown = text(html)
-    expect(shown).toContain('1 thing needs you, 2 agents working now')
-    expect(shown).toMatch(/Needs you Choose a map provider #14 The agent suggests A\./)
+    expect(shown).toContain('1 thing needs you, 2 agents working at the last refresh')
+    expect(shown).toContain('Tide Tables 1 needs you, 1 working')
+    expect(shown).toMatch(/Needs you Choose a map provider The agent suggests A\./)
     expect(shown).toMatch(/Issues that need you #14 Pick a map provider high Issues agents can do on their own #17 Cache tide charts/)
-    expect(shown).toContain('Working now (1) Tide chart cache laptop')
-    expect(shown).toContain('No project Working now (1) Reading list laptop')
-    expect(shown).toContain('2 agents have said something new')
+    expect(shown).toContain('Working (1) Tide chart cache laptop Builds the cache.')
+    expect(shown).toContain('No project Working (1) Reading list laptop No description yet.')
+    expect(shown).toContain('2 agents had said something new')
     expect(html).toContain('<details class="working">')
-    expect(html).not.toMatch(/<details[^>]* open/)
+    expect(html).toContain('<details class="card project" open>')
+  })
+
+  it('cuts a long text at 151 characters, with the rest a tap away', async () => {
+    const long = 'words'.repeat(60)
+    await app.update(key, body({ projects: projectNeeds({}, { needs: [{ id: 1, title: 'x', detail: long, link: null, agents: [] }] }) }))
+    const html = await page('/tasks')
+    expect(/<span class="short">([^<]*)</.exec(html)![1]).toHaveLength(151)
+    expect(html).toContain(`<span class="full">${long}</span>`)
+  })
+
+  it('has a page for each need and each piece of work', async () => {
+    await app.update(key, body({ projects: projectNeeds() }))
+    const need = text(await page('/tasks?need=1'))
+    expect(need).toMatch(/Choose a map provider The agent suggests A\. #14 Asked by Tide chart cache laptop/)
+    expect(need).toContain('Issues in Tide Tables')
+    expect(need).toContain('Two are left.')
+    expect(text(await page('/tasks?work=5'))).toMatch(/Tide chart cache Builds the cache\. Tests come next\./)
+    for (const gone of ['/tasks?need=99', '/tasks?work=1', '/tasks?need=x']) expect(text(await page(gone))).toContain('no longer on the list')
   })
 
   it('keeps the list through a restart, replaces it whole, and removes it when told to', async () => {
     await app.update(key, body({ projects: projectNeeds() }))
     await app.restart()
     cookie = await app.cookie()
-    expect(text(await page('/projects'))).toContain('Tide Tables')
+    expect(text(await page('/tasks'))).toContain('Tide Tables')
     await app.update(key, body())
-    expect(text(await page('/projects'))).toContain('Tide Tables')
+    expect(text(await page('/tasks'))).toContain('Tide Tables')
     await app.update(key, body({ projects: projectNeeds({}, { name: 'Recipe Box' }) }))
-    expect(text(await page('/projects'))).toContain('Recipe Box')
-    expect(text(await page('/projects'))).not.toContain('Tide Tables')
+    expect(text(await page('/tasks'))).toContain('Recipe Box')
+    expect(text(await page('/tasks'))).not.toContain('Tide Tables')
     await app.update(key, body({ projects: null }))
-    expect(text(await page('/projects'))).toContain('No list of projects yet')
+    expect(text(await page('/tasks'))).toContain('Nothing here yet')
     expect((await app.db.query('SELECT * FROM project_needs')).length).toBe(0)
   })
 
-  it('shows the list of the computer that synced last, and never says "now" for one that is quiet', async () => {
+  it('shows a list that an earlier version stored', async () => {
+    const { id } = await app.addComputer('Old')
+    await app.db.query('INSERT INTO project_needs (computer_id, report) VALUES ($1, $2)', [id, JSON.stringify({
+      machines: [{ name: 'laptop', at: null }], toReview: 0, working: [{ title: 'A', machine: 'laptop' }],
+      projects: [{ name: 'Older', main: true, link: null, needs: [{ title: 'Choose', detail: null, link: null }], issuesForYou: [], issuesForAgents: [], working: [] }],
+    })])
+    await app.restart()
+    cookie = await app.cookie()
+    expect(text(await page('/tasks'))).toContain('Older')
+  })
+
+  it('shows the list of the computer that synced last', async () => {
     const other = await app.addComputer('Demo desktop')
     await app.update(other.key, body({ projects: projectNeeds({}, { name: 'Older list' }) }))
     app.clock.offset = 1000
     await app.update(key, body({ projects: projectNeeds() }))
-    expect(text(await page('/projects'))).not.toContain('Older list')
-    app.clock.offset = LIVE_MS + 2000
-    const quiet = text(await page('/projects'))
-    expect(quiet).toContain('Was working (1)')
-    expect(quiet).toContain('1 agent working at the last sync')
-    expect(quiet).not.toContain('Working now')
+    expect(text(await page('/tasks'))).not.toContain('Older list')
   })
 })
 

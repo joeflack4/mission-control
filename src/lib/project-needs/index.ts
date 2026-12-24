@@ -77,7 +77,7 @@ async function refresh(): Promise<void> {
     const working = (list: RawAgent[]) => list.flatMap(agent => {
       const found = shown.get(agent.id)
       return found
-        ? [{ id: workId(agent.id), title: found.title, machine: found.machine, summary: found.summary ?? before.get(agent.id) ?? null }]
+        ? [{ id: workId(agent.id), title: found.title, machine: found.machine, summary: found.summary ?? before.get(agent.id) ?? null, detail: found.detail }]
         : []
     })
     return {
@@ -114,14 +114,15 @@ export function startRefresh(): boolean {
 /** The report in the shape the sync sends, cut to its limits. */
 export function toProjectNeeds(report: ProjectReport, order: string[] = []): ProjectNeeds {
   const issues = (list: ProjectReport['projects'][number]['issuesForYou']) =>
-    list.slice(0, PROJECT_LIMITS.issues).map(({ ref, title, link, priority }) => ({ ref, title, link, priority }))
-  const working = (list: ProjectReport['working']) => list.slice(0, PROJECT_LIMITS.working).map(({ title, machine }) => ({ title, machine }))
+    list.slice(0, PROJECT_LIMITS.issues).map(issue => ({ ...issue, body: issue.body && (clean(issue.body, PROJECT_LIMITS.issueText) || null) }))
+  // A refresh saved by an older version has no `detail`.
+  const working = (list: ProjectReport['working']) => list.slice(0, PROJECT_LIMITS.working).map(agent => ({ ...agent, detail: agent.detail ?? null }))
   const result: ProjectNeeds = {
     machines: report.machines.slice(0, PROJECT_LIMITS.machines),
     toReview: Math.min(report.toReview, 100_000),
     projects: inOrder(report.projects, order).map(p => ({
       name: p.name, main: p.main, link: p.link,
-      needs: p.needs.slice(0, PROJECT_LIMITS.needs).map(({ title, detail, link }) => ({ title, detail: detail && clean(detail, 600), link })),
+      needs: p.needs.slice(0, PROJECT_LIMITS.needs),
       issuesForYou: issues(p.issuesForYou), issuesForAgents: issues(p.issuesForAgents), working: working(p.working),
     })),
     working: working(report.working),

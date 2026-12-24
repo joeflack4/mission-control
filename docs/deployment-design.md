@@ -58,7 +58,7 @@ The last kind means that someone who breaks into the web app could give the agen
 | Claim results: kind, result, reason, time, link to GitHub | The agent's sentence |
 | | Keys or passwords, other than the computer's own key |
 
-**One exception, since 2026-12-24:** with the project-needs skill installed, the list for the Projects page is sent too: project names and links, what each project needs from its owner, its top issues, and the titles of running agents. Claude writes what a project needs in a sentence or two from the conversations, so these sentences can hold private details. Paths and known kinds of secrets are cut out.
+**One exception, since 2026-12-24:** with the project-needs skill installed, the list for the Projects page is sent too: project names and links, what each project needs from its owner, its top issues with the start of their texts, and the titles of running agents with what they are doing. Claude writes what a project needs and what an agent is doing in a few sentences from the conversations, so these can hold private details. Paths and known kinds of secrets are cut out.
 
 A title is sent only when the session was given one, never its first prompt. Paths and known kinds of secrets are cut out of titles, but a title can still hold private details. [#37](https://github.com/joeflack4/mission-control-center/issues/37) lists how they could leak, and adds a setting to leave them out for chosen projects.
 
