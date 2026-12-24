@@ -1,4 +1,5 @@
 import { calculateClaudeUsageCost } from '@/lib/token-pricing'
+import { collectorKey } from '../collector.ts'
 import type { Content } from '../store.ts'
 import { countClaims } from './claims.ts'
 import { LIST_PRICES } from './cost.ts'
@@ -101,6 +102,13 @@ export function computersPage(view: ComputersView): Html {
         <textarea id="key" class="mono" rows="2" readonly autofocus spellcheck="false">${view.newKey.key}</textarea>
         <p>On that computer, open its own dashboard, then Computers. Under "Send from this computer", enter
           <span class="mono">${view.address}</span> as the address and this key, and save.</p>
+        <details>
+          <summary>No dashboard there, only the skill-costs collector?</summary>
+          <label for="collector-key">Key for the collector</label>
+          <textarea id="collector-key" class="mono" rows="2" readonly spellcheck="false">${collectorKey(view.newKey.key)}</textarea>
+          <p>On that computer, run <span class="mono">skill_costs.py setup --url ${view.address}</span> and paste this key.
+            It sends costs and skills only.</p>
+        </details>
       </section>` : ''}
     ${view.computers.length > 1 && view.totals ? html`<section class="card"><h2>All computers</h2>${figures(view.totals.total)}</section>` : ''}
     <ul class="cards">${view.computers.map(computer => html`
@@ -126,6 +134,7 @@ export function computersPage(view: ComputersView): Html {
       <h2>What a computer sends</h2>
       <p>Session IDs and titles, project folder names, models, times, token counts, skill and task names, and claim results with their GitHub links.</p>
       <p class="note">Never prompts, replies, commands, file contents, full paths or passwords. A title can still hold private details.</p>
+      <p class="note">From the skill-costs collector, only session and response IDs, models, times, token counts and skill and task names are kept.</p>
     </section>
   `
 }

@@ -9,8 +9,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude tests/parity.test.ts",
-    "api:parity": "vitest run tests/parity.test.ts",
+    "test": "vitest run --exclude tests/parity.test.ts --exclude tests/collector-parity.test.ts",
+    "api:parity": "vitest run tests/parity.test.ts tests/collector-parity.test.ts",
     "build": "node scripts/build.mjs",
     "start": "node dist/server.cjs"
   },

@@ -67,9 +67,10 @@ const KINDS = Object.keys(TABLES) as Array<keyof Items>
 
 /**
  * Insert what is new and change what differs, only for rows of this computer. A row that
- * is the same, or another computer's, isn't touched at all.
+ * is the same, or another computer's, isn't touched at all. With `keepSession`, neither
+ * is a row that another session has.
  */
-function upsert(table: keyof Items): string {
+function upsert(table: keyof Items, keepSession = false): string {
   const columns = TABLES[table]
   const names = columns.map(([column]) => column)
   const list = (prefix: string) => names.map(name => `${prefix}.${name}`).join(', ')
@@ -79,10 +80,10 @@ function upsert(table: keyof Items): string {
     FROM jsonb_to_recordset($2::jsonb) AS r(id text, ${columns.map(([column, type]) => `${column} ${type}`).join(', ')})
     WHERE NOT EXISTS (
       SELECT 1 FROM ${table} x WHERE x.id = r.id
-      AND (x.computer_id <> $1 OR (${list('x')}) IS NOT DISTINCT FROM (${list('r')}))
+      AND (x.computer_id <> $1 ${keepSession ? 'OR x.session_id <> r.session_id' : ''} OR (${list('x')}) IS NOT DISTINCT FROM (${list('r')}))
     )
     ON CONFLICT (id) DO UPDATE SET ${names.map(name => `${name} = excluded.${name}`).join(', ')}
-    WHERE t.computer_id = excluded.computer_id
+    WHERE t.computer_id = excluded.computer_id ${keepSession ? 'AND t.session_id = excluded.session_id' : ''}
     RETURNING id, (xmax = 0) AS inserted
   `
 }
@@ -110,6 +111,10 @@ const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 class KeyCancelled extends Error {}
 
 export type Stored = 'stored' | 'refused'
+export interface StoreOptions {
+  /** A response never moves from one session to another. Only for updates without sessions of their own. */
+  keepSession?: boolean
+}
 
 export function createStore(db: Db, maxRows: number, now: () => number, maxBytes = MAX_BYTES, maxBytesTotal = MAX_BYTES_TOTAL) {
   let computerCache: Computer[] | null = null
@@ -198,7 +203,7 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
    * Store one checked update, all or nothing. Sending an item again changes nothing, and
    * the computer that sent an item first is the only one that can change it.
    */
-  function storeUpdate(computer: Computer, update: Update): Promise<Stored> {
+  function storeUpdate(computer: Computer, update: Update, { keepSession }: StoreOptions = {}): Promise<Stored> {
     return inTurn(async () => {
       // Read again: the computer may have been cancelled while this update waited.
       const current = (await loadComputers()).find(c => c.id === computer.id)
@@ -227,7 +232,7 @@ export function createStore(db: Db, maxRows: number, now: () => number, maxBytes
             id: item.id,
             ...Object.fromEntries(TABLES[kind].map(([column, , field]) => [column, item[field]])),
           }))
-          const done = await query<{ id: string; inserted: boolean }>(upsert(kind), [current.id, JSON.stringify(rows)])
+          const done = await query<{ id: string; inserted: boolean }>(upsert(kind, keepSession), [current.id, JSON.stringify(rows)])
           const byId = new Map(list.map(item => [item.id, item]))
           for (const { id, inserted } of done) {
             const item = byId.get(id)!
