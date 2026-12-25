@@ -147,6 +147,7 @@ again, but only while its transcripts exist, and what other computers sent can't
 
 You need gcloud signed in, `pnpm install` done in `web/`, and `pg_dump` at least as new as the database's Postgres version
 (the script says if it isn't). It looks in the folder in `PG_BIN`, then in Postgres.app, then on the `PATH`.
+With Homebrew: `PG_BIN=/opt/homebrew/opt/postgresql@18/bin`.
 
 ```bash
 node web/scripts/backup.ts --project PROJECT
@@ -194,7 +195,7 @@ show the list from the day of the backup until the next refresh and sync.
 
 - `set-secrets.ts --new-password` and `--new-session-secret`. The first setup worked for real.
 - One sending computer at a time on a real dashboard, on a Mac. A second one only with made-up updates and the sender's tests.
-- Backup and restore against Neon itself and the real Secret Manager. Both were run on local databases with made-up data.
+- A restore into Neon itself. A real backup from Neon was restored into a local database, and the app ran on it.
 - A real phone. The pages were checked in Chrome at 390 and 1440 pixels wide.
 
 ## Limits worth knowing
