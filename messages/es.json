@@ -95,7 +95,7 @@
     "claims": "Afirmaciones",
     "computers": "Equipos",
     "offSwitch": "Interruptor de parada",
-    "riskApprovals": "Aprobaciones",
+    "approvalRules": "Reglas de aprobación",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "Alertas",
@@ -2614,11 +2614,11 @@
     }
   },
   "approvals": {
-    "title": "Aprobaciones",
+    "title": "Reglas de aprobación",
     "subtitle": "Las llamadas a herramientas de Claude Code en este equipo que publican, despliegan, borran, envían o gastan pueden registrarse, consultarse o rechazarse.",
     "loading": "Cargando aprobaciones",
     "loadFailed": "No se pudieron cargar las aprobaciones.",
-    "forbidden": "Solo un usuario de este equipo con sesión iniciada puede ver esta página.",
+    "forbidden": "Tu cuenta no puede ver esta página. Solo un administrador con sesión iniciada puede cambiar las reglas.",
     "retry": "Reintentar",
     "changeFailed": "No funcionó. No se cambió nada.",
     "openOffSwitch": "Abrir el interruptor",
@@ -2743,7 +2743,7 @@
       "other": "Las herramientas se reconocen por su nombre, así que una con otro nombre no se ve. Un push forzado que no nombra rama no cuenta como uno a main.",
       "ask": "Una pregunta detiene al agente hasta que alguien responde. Con claude -p y en otras ejecuciones donde nadie puede responder, Claude Code rechaza la llamada.",
       "bypass": "Rechazar funciona también cuando se omiten los permisos. No se ha comprobado si en ese modo se muestra la pregunta, así que no cuentes con Preguntar allí.",
-      "records": "Un registro tiene la hora, la sesión, el agente, la herramienta y la regla. Nunca el comando, sus datos, una ruta ni el texto de un mensaje. Tu respuesta se lee de la transcripción de la sesión.",
+      "records": "Un registro tiene la hora, la sesión, el agente, la herramienta y la regla. Nunca el comando, sus datos, una ruta ni el texto de un mensaje. Tu respuesta se lee de la transcripción de la sesión. Solo un sí de una vez cuenta como aprobada.",
       "off": "El interruptor de apagado va primero. Las sesiones en la nube y las iniciadas sin hooks no están cubiertas. Un agente que pueda editar estos archivos o sus ajustes puede desactivar esto."
     }
   }

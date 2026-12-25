@@ -1,5 +1,6 @@
 // @vitest-environment node
 // The log read into the database, and what became of each question. All data is made up.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -47,6 +48,9 @@ const outcomes = () => Object.fromEntries(
   (db.prepare('SELECT tool_use_id, outcome FROM approval_events').all() as Array<{ tool_use_id: string; outcome: string }>)
     .map(row => [row.tool_use_id, row.outcome]))
 
+const by = (source: string, decision = 'accept') => ({ permissionDecision: { decision, source } })
+const once = by('user_temporary')
+
 /** A transcript line with a tool's result, as Claude Code 2.1 writes it. */
 const result = (id: string, line: object = {}, block: object = {}) =>
   `${JSON.stringify({ type: 'user', ...line, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'done', ...block }] } })}\n`
@@ -93,6 +97,19 @@ describe('reading the log', () => {
     expect(records.readLog()).toBe(1)
   })
 
+  it('reads the line after one that was cut off', () => {
+    fs.writeFileSync(log(), `${line().slice(0, 40)}\n${line()}`)
+    expect(records.readLog()).toBe(1)
+  })
+
+  it('does not read a link or a pipe in the log’s place', () => {
+    const elsewhere = path.join(root, 'elsewhere')
+    fs.writeFileSync(elsewhere, line())
+    fs.symlinkSync(elsewhere, log())
+    execFileSync('mkfifo', [log('approvals.jsonl.1-1')])
+    expect(records.readLog()).toBe(0)
+  })
+
   it('keeps only its own columns, whatever else a line holds', () => {
     fs.writeFileSync(log(), line({ command: 'private-words' }))
     records.readLog()
@@ -109,32 +126,47 @@ describe('what became of a question', () => {
   }
 
   it('tells approved from refused from nobody there to ask', async () => {
-    const ids = ['yes', 'ran', 'no', 'no-older', 'headless', 'headless-older', 'allowed-unasked', 'other-rule', 'cut', 'failed']
-    const by = (source: string, decision = 'accept') => ({ permissionDecision: { decision, source } })
+    const ids = ['yes', 'no', 'no-older', 'headless', 'headless-older', 'allowed-unasked', 'saved-rule', 'no-source', 'other-rule', 'cut', 'failed']
     expect(await run(ids.map(tool_use_id => line({ tool_use_id })), [
-      result('yes', by('user_temporary')),
-      result('ran'),
+      result('yes', once),
       result('no', { toolDenialKind: 'user-rejected' }, rejected),
       result('no-older', {}, rejected),
       result('headless', { toolDenialKind: 'user-rejected', ...by('config', 'reject') }, reason),
       result('headless-older', {}, reason),
       result('allowed-unasked', by('config')),
+      result('saved-rule', by('user_permanent')),
+      result('no-source'),
       result('other-rule', { toolDenialKind: 'permission-rule', ...by('hook', 'reject') }, { is_error: true }),
       result('cut', { toolDenialKind: 'interrupted' }, { is_error: true }),
-      result('failed', by('user_permanent'), { is_error: true, content: 'Exit code 1' }),
+      result('failed', once, { is_error: true, content: 'Exit code 1' }),
     ].join(''))).toEqual({
-      yes: 'approved', ran: 'approved', no: 'refused', 'no-older': 'refused', headless: 'unanswered', 'headless-older': 'unanswered',
-      'allowed-unasked': 'unknown', 'other-rule': 'unknown', cut: 'unknown', failed: 'approved',
+      yes: 'approved', no: 'refused', 'no-older': 'refused', headless: 'unanswered', 'headless-older': 'unanswered',
+      'allowed-unasked': 'unknown', 'saved-rule': 'unknown', 'no-source': 'unknown', 'other-rule': 'unknown', cut: 'unknown', failed: 'approved',
     })
   })
 
-  it('does not count a call that ran with prompts bypassed as approved', async () => {
-    expect(await run([line({ tool_use_id: 'bypassed', mode: 'bypassPermissions' })], result('bypassed'))).toEqual({ bypassed: 'unknown' })
+  it.each(['default', 'acceptEdits', 'auto', 'plan', 'dontAsk', 'bypassPermissions', null])(
+    'does not call a result with no source approved, in mode %s', async mode => {
+      expect(await run([line({ tool_use_id: 'ran', mode })], result('ran'))).toEqual({ ran: 'unknown' })
+    })
+
+  it('reads only the transcript’s user lines, and keeps the one with the decision', async () => {
+    // A second copy of a result, without the decision, comes after it or before it.
+    const copy = (id: string, block: object = {}) => result(id, { type: 'api-request-blob' }, block)
+    const userCopy = (id: string) => result(id, {}, { is_error: true, content: 'copy' })
+    const blocked = { toolDenialKind: 'permission-rule', ...by('hook', 'reject') }
+    expect(await run(['blocked', 'said-no', 'said-yes', 'copy-only', 'twice'].map(tool_use_id => line({ tool_use_id })), [
+      result('blocked', blocked, { is_error: true }), copy('blocked'),
+      result('said-no', { toolDenialKind: 'user-rejected' }, rejected), copy('said-no'),
+      copy('said-yes'), result('said-yes', once), copy('said-yes'),
+      copy('copy-only', rejected),
+      result('twice', once), userCopy('twice'),
+    ].join(''))).toEqual({ blocked: 'unknown', 'said-no': 'refused', 'said-yes': 'approved', 'copy-only': null, twice: 'approved' })
   })
 
   it('looks in a sub-agent’s own transcript', async () => {
     fs.writeFileSync(log(), line({ tool_use_id: 'sub', agent: 'agent1' }))
-    transcript(result('sub'), 'session-a', 'subagents', 'agent-agent1.jsonl')
+    transcript(result('sub', once), 'session-a', 'subagents', 'agent-agent1.jsonl')
     await records.updateRecords()
     expect(outcomes()).toEqual({ sub: 'approved' })
   })
@@ -145,7 +177,7 @@ describe('what became of a question', () => {
     await records.updateRecords()
     expect(outcomes()).toEqual({ waiting: null, gone: 'unknown', null: 'unknown' })
     // The answer arrives.
-    fs.appendFileSync(path.join(root, 'claude', 'projects', '-made-up', 'session-a.jsonl'), result('waiting'))
+    fs.appendFileSync(path.join(root, 'claude', 'projects', '-made-up', 'session-a.jsonl'), result('waiting', once))
     fs.utimesSync(path.join(root, 'claude', 'projects', '-made-up', 'session-a.jsonl'), new Date(), new Date(Date.now() + 1000))
     await records.updateRecords()
     expect(outcomes().waiting).toBe('approved')
@@ -174,7 +206,7 @@ describe('the numbers', () => {
       line({ effect: 'record' }), line({ effect: 'refuse', kind: 'never' }), line({ tool_use_id: 'ok' }), line({ time: old, effect: 'record' }),
       line({ kind: 'broken', rule: 'broken-approvals-file', effect: 'off' }),
     ].join(''))
-    transcript(result('ok'))
+    transcript(result('ok', once))
     await records.updateRecords()
     const week = records.numbersFor(7)
     expect(week.total).toMatchObject({ matched: 3, recorded: 1, blocked: 1, asked: 1, approved: 1, refused: 0 })

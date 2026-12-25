@@ -95,7 +95,7 @@
     "claims": "Alegações",
     "computers": "Computadores",
     "offSwitch": "Interruptor de parada",
-    "riskApprovals": "Aprovações",
+    "approvalRules": "Regras de aprovação",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "Alertas",
@@ -2614,11 +2614,11 @@
     }
   },
   "approvals": {
-    "title": "Aprovações",
+    "title": "Regras de aprovação",
     "subtitle": "As chamadas de ferramentas do Claude Code neste computador que publicam, implantam, apagam, enviam ou gastam podem ser registradas, perguntadas ou recusadas.",
     "loading": "Carregando aprovações",
     "loadFailed": "Não foi possível carregar as aprovações.",
-    "forbidden": "Só um usuário deste computador com sessão iniciada pode ver esta página.",
+    "forbidden": "Sua conta não pode ver esta página. Só um administrador com sessão iniciada pode mudar as regras.",
     "retry": "Tentar de novo",
     "changeFailed": "Não funcionou. Nada foi alterado.",
     "openOffSwitch": "Abrir o interruptor",
@@ -2743,7 +2743,7 @@
       "other": "As ferramentas são reconhecidas pelo nome, então uma com outro nome não é vista. Um push forçado sem nome de branch não conta como um para main.",
       "ask": "Uma pergunta para o agente até alguém responder. Com claude -p e em outras execuções em que ninguém pode responder, o Claude Code recusa a chamada.",
       "bypass": "Recusar funciona também quando as permissões são ignoradas. Não foi verificado se a pergunta aparece nesse modo, então não conte com Perguntar nele.",
-      "records": "Um registro tem a hora, a sessão, o agente, a ferramenta e a regra. Nunca o comando, seus dados, um caminho ou o texto de uma mensagem. Sua resposta é lida da transcrição da sessão.",
+      "records": "Um registro tem a hora, a sessão, o agente, a ferramenta e a regra. Nunca o comando, seus dados, um caminho ou o texto de uma mensagem. Sua resposta é lida da transcrição da sessão. Só um sim dado uma única vez conta como aprovada.",
       "off": "O interruptor vem primeiro. Sessões na nuvem e sessões iniciadas sem hooks não são cobertas. Um agente que possa editar estes arquivos ou suas configurações pode desligar isto."
     }
   }
