@@ -84,7 +84,8 @@ export function PhoneNotificationsPanel() {
     } catch (err) {
       const refused = err instanceof ApiError ? (err.payload as { problem?: FileProblem; key?: string } | undefined) : undefined
       setError(refused?.problem ? problemText(refused.problem, refused.key) : t('saveFailed'))
-      await load()
+      // The file is another one now, or can't be used: show it as it is. Otherwise the changes stay, to try again.
+      if (refused?.problem && refused.problem !== 'busy' && refused.problem !== 'failed') await load()
     }
     setBusy(false)
   }
