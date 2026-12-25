@@ -24,6 +24,7 @@ Checked on 2026-12-21 on a Mac, with version 2.4.1 of the original project and r
 | Schedules | Lists the app's own 12 background jobs |
 | Security scan | Real checks of the computer and the app's settings |
 | Off switch | A Claude Code hook that refuses tool calls for one session, one project, one tool or command, or everything, also when this app is closed. Installed from the Off switch page, only when asked. It refuses the next call but can't interrupt one that is running. Command rules miss scripts and `sh -c`. A project's settings can turn hooks off. Installed on Joe's Mac, where it refused a test command in a running session |
+| Approvals | Rules by kind of action that only record, ask or refuse, applied by the off switch's hook, with a record of each match and whether you said yes. Everything starts as Off, and the installed hook needs one update from the Off switch page. Tried with real `claude -p` runs, in default and auto mode, where nobody could answer and the call was refused. A yes or no to a real prompt on screen hasn't been tried, nor has bypass mode. Command rules miss scripts and `sh -c` |
 | Session cost and tokens | Main sessions came out about 60% too high, sub-agents were left out, and forked sessions replaced the ones they came from. Fixed in [#15](https://github.com/joeflack4/mission-control-center/pull/15) |
 | Sign-in, roles, audit trail, settings | Work. The audit trail covers actions in the app, not what agents do |
 
