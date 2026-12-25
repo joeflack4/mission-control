@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { acquireFileLockSync, atomicReplaceFileSync } from '@/lib/atomic-file'
 import { offSwitchDir } from '@/lib/off-switch/paths'
-import { checkValue, InvalidRuleError } from '@/lib/off-switch/rules'
+import { checkValue, InvalidRuleError, keepBroken } from '@/lib/off-switch/rules'
 import { EFFECTS, KINDS, type ApprovalSettings, type Effect, type Entry, type Kind, type KindSettings } from './types'
 
 export const approvalsPath = () => path.join(offSwitchDir(), 'approvals.json')
@@ -135,11 +135,7 @@ export function changeApprovals(change: Change, patterns: Record<Kind, string[]>
 /** Replace a broken approvals file with an empty one, keeping the broken one beside it. */
 export function resetApprovals(): void {
   locked(() => {
-    try {
-      fs.copyFileSync(approvalsPath(), `${approvalsPath()}.broken`)
-    } catch {
-      // It could not be read, so there is nothing to keep.
-    }
+    keepBroken(approvalsPath())
     write(empty())
   })
 }

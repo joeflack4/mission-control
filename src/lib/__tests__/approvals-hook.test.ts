@@ -88,7 +88,7 @@ const COMMANDS: Record<string, [string[], string[]]> = {
   ],
   'bucket-delete': [['gsutil rm -r gs://demo', 'gsutil rb gs://demo', 'aws s3 rb s3://demo', 'aws s3 rm s3://demo --recursive', 'gcloud storage rm -r gs://demo'], ['gsutil ls gs://demo', 'aws s3 ls', 'aws s3 rm s3://demo/a.txt']],
   'cloud-delete': [['gcloud run services delete x', 'kubectl delete pod x', 'terraform destroy'], ['gcloud run services list', 'kubectl get pod delete-me', 'terraform plan -destroy']],
-  'mail-command': [['echo hi | mail -s x a@example.com', 'sendmail -t', 'mutt -s x a@example.com'], ['man mail', 'ls mail', 'mail --help']],
+  'mail-command': [['echo hi | mail -s x a@example.com', 'sendmail -t', 'mutt -s x a@example.com'], ['man mail', 'ls mail', 'mutt --help']],
   'cloud-create': [['gcloud compute instances create x', 'gcloud sql instances create x', 'aws ec2 run-instances', 'gh codespace create'], ['gcloud compute instances list', 'aws ec2 describe-instances', 'gcloud config configurations create x']],
   'domain-buy': [['gcloud domains registrations register x.dev', 'vercel domains buy x.dev'], ['gcloud domains registrations list', 'vercel domains ls']],
   'stripe-charge': [['stripe payment_intents create'], ['stripe charges list', 'stripe logs tail']],
@@ -330,6 +330,89 @@ describe('cheap misses', () => {
     'python -m pip install twine', 'gcloud run services describe svc', 'vercel --token deploy ls', 'psql db -c "select truncate(1.5, 0)"',
   ])('not %j', command => {
     expect(explain(command)).toEqual([])
+  })
+})
+
+describe('the folder a delete runs in', () => {
+  const explain = (command: string, cwd = '/work/app') =>
+    (JSON.parse(execFileSync(process.execPath, [SOURCE, '--explain'], {
+      input: JSON.stringify({ approvals: every('ask'), call: { tool_name: 'Bash', tool_input: { command }, cwd } }), encoding: 'utf8',
+    })) as Array<{ rule: string }>).map(match => match.rule)
+
+  it.each([
+    'X=$(cd dist && pwd); rm -rf src',
+    'echo "`cd dist`"; rm -rf src',
+    '(cd /tmp/x && ls); rm -rf src',
+    '(cd /tmp/x); rm -rf src',
+    '(ls && cd dist); rm -rf src',
+    '(cd dist && zip -r ../a.zip .) && rm -rf src',
+    '{ cd dist; }; rm -rf src',
+    'pushd dist; ls; popd; rm -rf src',
+    'cd dist & rm -rf src',
+    'cd dist | true; rm -rf src',
+    'echo x | cd dist; rm -rf src',
+    'cd dist || true; rm -rf src',
+    'true || cd dist; rm -rf src',
+    'false && cd dist; rm -rf src',
+    'if false; then cd dist; fi; rm -rf src',
+    'bash <<EOF\ncd dist\nEOF\nrm -rf src',
+  ])('looks at the session’s folder too: %j', command => {
+    expect(explain(command)).toContain('rm-recursive')
+  })
+
+  it.each([
+    'cd /tmp/x && rm -rf y',
+    'cd /tmp/x; rm -rf y',
+    'cd /tmp\ncd x\nrm -rf y',
+    'cd /tmp && cd x && rm -rf y',
+    'cd /tmp/x >/dev/null 2>&1 && rm -rf y',
+    'cd dist && rm -rf assets',
+  ])('follows a plain cd: %j', command => {
+    expect(explain(command)).not.toContain('rm-recursive')
+  })
+
+  it('counts a bare * as home if either folder is', () => {
+    expect(explain('(cd ~ && ls); rm -rf *')).toContain('rm-home-root')
+    expect(explain('cd ~ & rm -rf *')).toContain('rm-home-root')
+    expect(explain('(cd /tmp/x); rm -rf *', os.homedir())).toContain('rm-home-root')
+  })
+
+  it('is not kept busy by a long run of cd', () => {
+    const started = Date.now()
+    explain(`${'cd aaaaaaaaaaaaaaaaaaaa; '.repeat(20_000)}rm -rf src`)
+    expect(Date.now() - started).toBeLessThan(4000)
+  }, 60_000)
+
+  it.each(['rm -rf src --help', 'rm -rf src --dry-run', 'rm -rf src -h'])('rm is never harmless: %j', command => {
+    expect(explain(command)).toContain('rm-recursive')
+  })
+
+  it('takes --help and --dry-run only from programs that have them', () => {
+    expect(explain('mkfs.ext4 /dev/sda1 --help')).toContain('disk-erase')
+    expect(explain('npm publish --help')).toEqual([])
+    expect(explain('psql --help -c "drop table x"')).toEqual([])
+  })
+
+  it.each([
+    'bash <<EOF\nnpm publish\nEOF', 'bash -e -o pipefail <<EOF\nnpm publish\nEOF', 'bash -s one <<EOF\nnpm publish\nEOF',
+    'sh 2>&1 <<EOF\nnpm publish\nEOF', 'bash > log <<EOF\nnpm publish\nEOF',
+  ])('reads what a shell is fed as commands: %j', command => {
+    expect(explain(command)).toContain('npm-publish')
+  })
+
+  it.each([
+    'bash run.sh <<EOF\nnpm publish\nEOF', "bash -c 'cat' <<EOF\nnpm publish\nEOF", 'sh -ec "cat" <<EOF\nnpm publish\nEOF', 'bash run.sh <<< "npm publish"',
+  ])('but not as input for a script: %j', command => {
+    expect(explain(command)).toEqual([])
+  })
+
+  it.each(['uvx twine upload dist/*', 'uv run twine upload dist/*', 'uv run --with twine twine upload dist/*'])('%j publishes', command => {
+    expect(explain(command)).toContain('package-publish')
+  })
+
+  it('names the page in its warning', () => {
+    fs.writeFileSync(path.join(dir, 'approvals.json'), '{')
+    expect(run(call('ls')).output.systemMessage).toContain('Approval rules page')
   })
 })
 

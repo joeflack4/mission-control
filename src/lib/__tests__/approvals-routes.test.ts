@@ -122,6 +122,19 @@ describe('test a command', () => {
   })
 })
 
+describe('starting again', () => {
+  it.each([
+    ['a pipe', () => execFileSync('mkfifo', [file()])],
+    ['a folder', () => fs.mkdirSync(path.join(file(), 'inside'), { recursive: true })],
+  ])('moves %s out of the way', async (_, make) => {
+    fs.mkdirSync(path.dirname(file()), { recursive: true })
+    make()
+    expect((await post({ action: 'reset' })).status).toBe(200)
+    expect((await get()).settings).toEqual({ version: 1, kinds: {}, own: [] })
+    expect(fs.readdirSync(path.dirname(file())).some(name => name.startsWith('approvals.json.broken-'))).toBe(true)
+  })
+})
+
 describe('the menu', () => {
   it('gives the page a name of its own in every language', () => {
     for (const name of fs.readdirSync('messages')) {

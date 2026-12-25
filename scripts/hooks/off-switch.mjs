@@ -300,7 +300,8 @@ const EFFECTS = ['off', 'record', 'ask', 'refuse']
 /**
  * The simple commands of a shell command, those inside $(...) and backticks included.
  * Text in single quotes and comments runs nothing, and a heredoc is kept as the input of
- * its command, so that a commit message is not read as commands.
+ * its command, so that a commit message is not read as commands. Each command also says
+ * whether it is inside brackets or a substitution, and what joins it to its neighbours.
  */
 function shellCommands(text) {
   const out = []
@@ -311,6 +312,8 @@ function shellCommands(text) {
     let quote = null
     let open = 0
     let heredocs = []
+    let joint = ''
+    let last = null
     const add = (more) => (word = (word ?? '') + more)
     const endWord = () => {
       if (word !== null) command.words.push(word)
@@ -318,7 +321,15 @@ function shellCommands(text) {
     }
     const endCommand = () => {
       endWord()
-      if (command.words.length > 0) out.push(command)
+      if (command.words.length > 0) {
+        command.nested = depth > 0 || open > 0
+        command.before = joint.replaceAll('\n', '') || (joint && ';')
+        command.after = ''
+        if (last) last.after = command.before
+        out.push(command)
+        last = command
+        joint = ''
+      }
       command = { words: [], input: '' }
     }
     const readHeredocs = () => {
@@ -377,18 +388,22 @@ function shellCommands(text) {
         } else add(c)
       } else if (c === ' ' || c === '\t' || c === '\r') endWord()
       else if (c === '(') {
-        open++
         endCommand()
+        open++
       } else if (c === ')') {
         if (open === 0 && close === ')') break
+        // Ended while still inside, so that the last command there is known to be.
+        endCommand()
         open--
+      } else if (c === '&' && (next === '>' || text[i - 1] === '>' || text[i - 1] === '<')) add(c)
+      else if (';&|\n'.includes(c)) {
         endCommand()
-      } else if (';&|\n'.includes(c)) {
-        endCommand()
+        joint += c
         if (c === '\n') readHeredocs()
       } else add(c)
     }
     endCommand()
+    if (last) last.after = joint.replaceAll('\n', '')
   }
   read(null, 0)
   return out
@@ -417,7 +432,7 @@ const APPROVAL_WRAPPERS = {
   sudo: [...WRAPPERS.sudo, '--user', '--group', '--host', '--prompt', '--chdir', '--role', '--type', '--other-user', '--close-from'],
   timeout: [...WRAPPERS.timeout, '--signal', '--kill-after'],
 }
-const RUNNERS = [['npx'], ['bunx'], ['pnpm', 'exec'], ['pnpm', 'dlx'], ['yarn', 'dlx'], ['npm', 'exec']]
+const RUNNERS = [['npx'], ['bunx'], ['pnpm', 'exec'], ['pnpm', 'dlx'], ['yarn', 'dlx'], ['npm', 'exec'], ['uvx'], ['uv', 'run']]
 const SHELLS = ['sh', 'bash', 'zsh']
 
 /** The ways to read one command for approvals: as the off switch does, also past npx and the like. */
@@ -433,7 +448,7 @@ function approvalReadings(words) {
       const runner = RUNNERS.find((each) => each.every((word, n) => words[first + n] === word))
       if (!runner) continue
       at = first + runner.length
-      while (at < words.length && words[at].startsWith('-')) at += ['-p', '--package'].includes(words[at]) ? 2 : 1
+      while (at < words.length && words[at].startsWith('-')) at += ['-p', '--package', '--with', '--python', '--from'].includes(words[at]) ? 2 : 1
     }
   }
   return found
@@ -455,6 +470,21 @@ function forPatterns(words, { program, from }) {
   return { program: name, args, plain }
 }
 
+/** Whether a shell with these arguments runs what it is fed: it has no script name and no -c. */
+function readsInput(args) {
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at]
+    if (arg.startsWith('<<<') || /^(\d*|&)[<>]/.test(arg)) {
+      // A redirection, whose target may be the next word.
+      if (/^(<<<|(\d*|&)[<>]+&?)$/.test(arg)) at++
+    } else if (/^-[a-zA-Z]*s/.test(arg)) return true
+    else if (/^-[a-zA-Z]*c/.test(arg)) return false
+    else if (['-o', '+o', '-O', '--rcfile', '--init-file'].includes(arg)) at++
+    else if (!/^[-+]/.test(arg)) return false
+  }
+  return true
+}
+
 /** What a here-string or a heredoc gives a shell to run. */
 function fedTo(words, input) {
   const at = words.findIndex((word) => word.startsWith('<<<'))
@@ -465,9 +495,10 @@ function fedTo(words, input) {
 /** Where a `cd` leads, or null when that can't be told. */
 function changedFolder(here, target) {
   const full = withHome(target ?? HOME)
-  if (full.includes('$') || full === '-') return null
-  if (path.isAbsolute(full)) return path.resolve(full)
-  return here === null ? null : path.resolve(here, full)
+  if (full.includes('$') || full === '-' || (!path.isAbsolute(full) && here === null)) return null
+  const folder = path.resolve(here ?? '/', full)
+  // No real path is longer, and a long run of `cd` must not keep the hook busy.
+  return folder.length > 4096 ? null : folder
 }
 
 const HOME = os.homedir()
@@ -478,9 +509,13 @@ const SHORT_HELP = [
   'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'gem', 'twine', 'poetry', 'uv', 'gh', 'git', 'docker', 'podman', 'gcloud', 'az', 'doctl', 'heroku', 'stripe',
   'terraform', 'tofu', 'terragrunt', 'vercel', 'netlify', 'fly', 'flyctl', 'firebase', 'wrangler', 'kubectl', 'helm',
 ]
+/** Programs known to have `--help`, and `--dry-run`. rm has neither: on macOS `rm -rf x --help` deletes. */
+const LONG_HELP = [...SHORT_HELP, 'psql', 'mysql', 'mariadb', 'dropdb', 'bq', 'gsutil', 'mutt', 'python', 'python3']
+const DRY_RUN = ['npm', 'pnpm', 'yarn', 'bun', 'cargo', 'poetry', 'uv', 'git', 'kubectl', 'helm', 'gcloud', 'aws']
 /** Asking for help or a dry run changes nothing. */
 const harmless = (program, args) =>
-  args.some((arg) => arg === '--help' || (arg.startsWith('--dry-run') && !/=(false|none)$/.test(arg))) ||
+  (LONG_HELP.includes(program) && args.includes('--help')) ||
+  (DRY_RUN.includes(program) && args.some((arg) => arg.startsWith('--dry-run') && !/=(false|none)$/.test(arg))) ||
   // `gh repo create -h` is its home page.
   (SHORT_HELP.includes(program) && !(program === 'gh' && args[0] === 'repo') && args.some((arg) => arg === '-h' || arg === '-help'))
 /** The first words that are not options are these. */
@@ -607,9 +642,9 @@ const PATTERNS = {
   },
   delete: {
     'rm-recursive': {
-      command: (p, a, w, { here, project }) => {
+      command: (p, a, w, { folders, project }) => {
         const targets = removal(p, a)
-        return targets !== null && (targets.length === 0 || !targets.every((target) => scratch(target, here, project)))
+        return targets !== null && (targets.length === 0 || !targets.every((target) => folders.every((here) => scratch(target, here, project))))
       },
     },
     'gh-delete': { command: (p, a, w) => p === 'gh' && sub(w, 'repo|release', 'delete') },
@@ -686,27 +721,49 @@ function parseApprovals(data) {
 }
 
 /**
- * The commands of a line in order, with what a shell is fed read as commands too. Each
- * carries where it runs, as far as the `cd`s before it tell.
+ * Every command of a line in order, with what a shell is fed read as commands too.
+ */
+function allCommands(text, depth = 0) {
+  return shellCommands(text).flatMap((command) => {
+    const { words, input } = command
+    const ways = approvalReadings(words)
+    const found = { ...command, ways, nested: command.nested || depth > 0 }
+    const fed = depth < 5 && ways.some((way) => SHELLS.includes(way.program) && readsInput(words.slice(way.from)))
+    return fed ? [found, ...allCommands(fedTo(words, input), depth + 1)] : [found]
+  })
+}
+
+/**
+ * The commands, each with the folders it may run in. The folder is only followed for plain
+ * `cd` commands: not in brackets, a substitution or a fed shell, and joined by `;`, a new
+ * line or, to the `cd` before, `&&`. After any other `cd`, or a `popd`, it may be either
+ * the session's folder or the one followed, and both are looked at.
  */
 function readCommands(text, project) {
-  const found = []
   let here = project
-  const read = (line, depth) => {
-    for (const { words, input } of shellCommands(line)) {
-      const ways = approvalReadings(words)
-      // No pattern is about a wrapper itself, so its many arguments aren't copied.
-      const split = ways.filter((way) => !Object.hasOwn(APPROVAL_WRAPPERS, way.program)).map((way) => forPatterns(words, way))
-      const atHome = here !== null && ROOTS.includes(here === '/' ? '' : here)
-      found.push({ words, ways, split, context: { input, here, project, atHome } })
-      if (words[0] === 'cd' || words[0] === 'pushd') {
-        here = changedFolder(here, words.slice(1).find((word) => word === '-' || !word.startsWith('-')))
-      }
-      if (depth < 5 && split.some(({ program }) => SHELLS.includes(program))) read(fedTo(words, input), depth + 1)
-    }
-  }
-  read(text, 0)
-  return found
+  let unsure = false
+  let plainBefore = false
+  const found = allCommands(text).map(({ words, input, ways, nested, before, after }) => {
+    const at = here
+    const change = ways.find((way) => way.program === 'cd' || way.program === 'pushd')
+    if (ways.some((way) => way.program === 'popd')) unsure = true
+    if (change) {
+      const plain =
+        !nested && change.from === 1 && ['', ';', '&&'].includes(after) &&
+        (['', ';', '&'].includes(before) || (before === '&&' && plainBefore))
+      if (!plain) unsure = true
+      plainBefore = plain
+      here = changedFolder(here, words.slice(change.from).find((word) => word === '-' || !word.startsWith('-')))
+    } else plainBefore = false
+    // No pattern is about a wrapper itself, so its many arguments aren't copied.
+    const split = ways.filter((way) => !Object.hasOwn(APPROVAL_WRAPPERS, way.program)).map((way) => forPatterns(words, way))
+    return { words, ways, split, input, at }
+  })
+  return found.map(({ words, ways, split, input, at }) => {
+    const folders = unsure ? [project, at] : [at]
+    const atHome = folders.some((folder) => folder !== null && ROOTS.includes(folder === '/' ? '' : folder))
+    return { words, ways, split, context: { input, folders, project, atHome } }
+  })
 }
 
 /** The tool call as approval rules see it: each command is split up once. */
@@ -805,7 +862,7 @@ function brokenApprovals(call) {
   } catch {
     // It will be said again.
   }
-  return { systemMessage: `Mission Control's approvals file (${APPROVALS}) can't be read, so no approval rule is applied. Fix it on the Approvals page, or delete that file.` }
+  return { systemMessage: `Mission Control's approvals file (${APPROVALS}) can't be read, so no approval rule is applied. Fix it on the Approval rules page, or delete that file.` }
 }
 
 function approve(call) {
