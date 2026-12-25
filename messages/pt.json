@@ -95,6 +95,7 @@
     "claims": "Alegações",
     "computers": "Computadores",
     "offSwitch": "Interruptor de parada",
+    "phoneNotifications": "Notificações no celular",
     "approvalRules": "Regras de aprovação",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2745,6 +2746,54 @@
       "bypass": "Recusar funciona também quando as permissões são ignoradas. Não foi verificado se a pergunta aparece nesse modo, então não conte com Perguntar nele.",
       "records": "Um registro tem a hora, a sessão, o agente, a ferramenta e a regra. Nunca o comando, seus dados, um caminho ou o texto de uma mensagem. Sua resposta é lida da transcrição da sessão. Só um sim dado uma única vez conta como aprovada.",
       "off": "O interruptor vem primeiro. Sessões na nuvem e sessões iniciadas sem hooks não são cobertas. Um agente que possa editar estes arquivos ou suas configurações pode desligar isto."
+    }
+  },
+  "phoneNotifications": {
+    "title": "Notificações no celular",
+    "subtitle": "Escolha o que este computador envia para o seu celular. As mudanças valem na hora.",
+    "computer": "Estas configurações são só deste computador: {name}",
+    "loading": "Carregando as configurações",
+    "loadFailed": "Não foi possível carregar as configurações.",
+    "retry": "Tentar de novo",
+    "todayTitle": "Hoje no ntfy",
+    "checking": "Verificando...",
+    "notChecked": "Não foi possível verificar.",
+    "today": "Mensagens enviadas hoje: {sent}. Restam: {left} de {limit}.",
+    "low": "Restam poucas mensagens: {left}. Isso é igual ou menor que o número reservado para voz.",
+    "shared": "O ntfy conta por endereço de internet, então outros computadores na mesma rede também contam.",
+    "finished": {
+      "label": "Aviso quando um agente termina",
+      "help": "Envia uma mensagem ao seu celular quando um agente termina."
+    },
+    "waiting_on_you": {
+      "label": "Aviso quando um agente espera por você",
+      "help": "Envia uma mensagem ao seu celular quando um agente precisa da sua resposta ou permissão."
+    },
+    "idle_reminder": {
+      "label": "Lembrete falado de inatividade",
+      "help": "O computador diz de novo que o trabalho acabou quando uma sessão fica parada."
+    },
+    "reserve_for_voice": {
+      "label": "Mensagens reservadas para voz",
+      "help": "Os avisos no celular são pulados quando restam hoje esta quantidade de mensagens ou menos. 0 desliga isso."
+    },
+    "voice": "As notificações de voz não podem ser desligadas aqui, porque os agentes as usam quando estão travados.",
+    "save": "Salvar",
+    "saved": "Salvo.",
+    "saveFailed": "Não foi possível salvar as configurações.",
+    "adminOnly": "Só um administrador pode mudar estas configurações.",
+    "problem": {
+      "unset": "Para usar esta página, defina MC_NOTIFICATIONS_FILE com o caminho completo do seu arquivo de notificações e reinicie o app. Veja .env.example.",
+      "relative": "MC_NOTIFICATIONS_FILE precisa ser um caminho completo.",
+      "missing": "O arquivo de notificações não existe.",
+      "notFile": "O arquivo de notificações não é um arquivo comum.",
+      "unreadable": "Não é possível ler o arquivo de notificações.",
+      "tooLarge": "O arquivo de notificações é grande demais.",
+      "invalid": "O arquivo de notificações não é um JSON válido. Corrija-o à mão. Nada foi alterado.",
+      "wrongType": "O arquivo de notificações tem um valor do tipo errado em {key}. Corrija à mão. Nada foi alterado.",
+      "stale": "O arquivo mudou desde que a página foi carregada, então nada foi salvo. Faça a mudança de novo.",
+      "busy": "O arquivo está sendo alterado. Tente de novo.",
+      "failed": "Não foi possível salvar o arquivo."
     }
   }
 }

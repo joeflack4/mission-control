@@ -88,6 +88,7 @@ const navGroups: NavGroup[] = [
       },
       { id: 'integrations', label: 'Integrations', icon: <IntegrationsIcon />, priority: false },
       { id: 'debug', label: 'Debug', icon: <DebugIcon />, priority: false },
+      { id: 'phone-notifications', label: 'Phone notifications', icon: <AlertIcon />, priority: false },
       { id: 'settings', label: 'Settings', icon: <SettingsIcon />, priority: false, essential: true },
     ],
   },
@@ -126,6 +127,7 @@ const navItemTranslationKeys: Record<string, string> = {
   'gateway-config': 'config',
   integrations: 'integrations',
   debug: 'debug',
+  'phone-notifications': 'phoneNotifications',
   settings: 'settings',
 }
 

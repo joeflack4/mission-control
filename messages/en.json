@@ -95,6 +95,7 @@
     "claims": "Claims",
     "computers": "Computers",
     "offSwitch": "Off switch",
+    "phoneNotifications": "Phone notifications",
     "approvalRules": "Approval rules",
     "logout": "Logout",
     "cron": "Cron",
@@ -2745,6 +2746,54 @@
       "bypass": "Refuse also works when permission prompts are bypassed. Whether a question is shown in that mode hasn't been checked, so don't count on Ask there.",
       "records": "A record has the time, session, agent, tool and rule. Never the command, its input, a path or message text. Your answer is read from the session's transcript. Only a one-time yes counts as approved.",
       "off": "The off switch comes first. Cloud sessions and sessions started without hooks aren't covered. An agent that can edit these files or its own settings can turn this off."
+    }
+  },
+  "phoneNotifications": {
+    "title": "Phone notifications",
+    "subtitle": "Choose what this computer sends to your phone. Changes apply right away.",
+    "computer": "These settings are for this computer only: {name}",
+    "loading": "Loading the settings",
+    "loadFailed": "Could not load the settings.",
+    "retry": "Try again",
+    "todayTitle": "Today on ntfy",
+    "checking": "Checking...",
+    "notChecked": "Could not check.",
+    "today": "Messages sent today: {sent}. Left: {left} of {limit}.",
+    "low": "Few messages are left: {left}. That is at or below the number kept for voice.",
+    "shared": "ntfy counts for each internet address, so other computers on the same network count too.",
+    "finished": {
+      "label": "Push when an agent finishes",
+      "help": "Sends a message to your phone when an agent is done."
+    },
+    "waiting_on_you": {
+      "label": "Push when an agent waits for you",
+      "help": "Sends a message to your phone when an agent needs your answer or your yes."
+    },
+    "idle_reminder": {
+      "label": "Spoken idle reminder",
+      "help": "The computer says once more that the job is done when a session has sat idle."
+    },
+    "reserve_for_voice": {
+      "label": "Messages kept for voice",
+      "help": "Phone pushes are skipped when this many messages or fewer are left today. 0 turns this off."
+    },
+    "voice": "Voice notifications can't be turned off here, because agents use them when they are stuck.",
+    "save": "Save",
+    "saved": "Saved.",
+    "saveFailed": "Could not save the settings.",
+    "adminOnly": "Only an admin can change these settings.",
+    "problem": {
+      "unset": "To use this page, set MC_NOTIFICATIONS_FILE to the full path of your notifications file, then start the app again. See .env.example.",
+      "relative": "MC_NOTIFICATIONS_FILE must be a full path.",
+      "missing": "The notifications file does not exist.",
+      "notFile": "The notifications file is not a regular file.",
+      "unreadable": "The notifications file can't be read.",
+      "tooLarge": "The notifications file is too large.",
+      "invalid": "The notifications file is not valid JSON. Fix it by hand. Nothing was changed.",
+      "wrongType": "The notifications file has a value of the wrong type at {key}. Fix it by hand. Nothing was changed.",
+      "stale": "The file changed since the page was loaded, so nothing was saved. Make your change again.",
+      "busy": "The file is being changed. Try again.",
+      "failed": "The file could not be saved."
     }
   }
 }

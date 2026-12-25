@@ -95,6 +95,7 @@
     "claims": "Afirmaciones",
     "computers": "Equipos",
     "offSwitch": "Interruptor de parada",
+    "phoneNotifications": "Avisos al móvil",
     "approvalRules": "Reglas de aprobación",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2745,6 +2746,54 @@
       "bypass": "Rechazar funciona también cuando se omiten los permisos. No se ha comprobado si en ese modo se muestra la pregunta, así que no cuentes con Preguntar allí.",
       "records": "Un registro tiene la hora, la sesión, el agente, la herramienta y la regla. Nunca el comando, sus datos, una ruta ni el texto de un mensaje. Tu respuesta se lee de la transcripción de la sesión. Solo un sí de una vez cuenta como aprobada.",
       "off": "El interruptor de apagado va primero. Las sesiones en la nube y las iniciadas sin hooks no están cubiertas. Un agente que pueda editar estos archivos o sus ajustes puede desactivar esto."
+    }
+  },
+  "phoneNotifications": {
+    "title": "Avisos al móvil",
+    "subtitle": "Elige lo que este equipo envía a tu móvil. Los cambios se aplican enseguida.",
+    "computer": "Estos ajustes son solo para este equipo: {name}",
+    "loading": "Cargando los ajustes",
+    "loadFailed": "No se pudieron cargar los ajustes.",
+    "retry": "Reintentar",
+    "todayTitle": "Hoy en ntfy",
+    "checking": "Comprobando...",
+    "notChecked": "No se pudo comprobar.",
+    "today": "Mensajes enviados hoy: {sent}. Quedan: {left} de {limit}.",
+    "low": "Quedan pocos mensajes: {left}. Es igual o menos que la cantidad reservada para la voz.",
+    "shared": "ntfy cuenta por dirección de internet, así que otros equipos de la misma red también cuentan.",
+    "finished": {
+      "label": "Aviso cuando un agente termina",
+      "help": "Envía un mensaje a tu móvil cuando un agente acaba."
+    },
+    "waiting_on_you": {
+      "label": "Aviso cuando un agente te espera",
+      "help": "Envía un mensaje a tu móvil cuando un agente necesita tu respuesta o tu permiso."
+    },
+    "idle_reminder": {
+      "label": "Recordatorio hablado de inactividad",
+      "help": "El equipo vuelve a decir que el trabajo está hecho cuando una sesión queda inactiva."
+    },
+    "reserve_for_voice": {
+      "label": "Mensajes reservados para la voz",
+      "help": "No se envían avisos al móvil cuando hoy quedan estos mensajes o menos. 0 lo desactiva."
+    },
+    "voice": "Los avisos de voz no se pueden apagar aquí, porque los agentes los usan cuando están atascados.",
+    "save": "Guardar",
+    "saved": "Guardado.",
+    "saveFailed": "No se pudieron guardar los ajustes.",
+    "adminOnly": "Solo un administrador puede cambiar estos ajustes.",
+    "problem": {
+      "unset": "Para usar esta página, pon en MC_NOTIFICATIONS_FILE la ruta completa de tu archivo de avisos y reinicia la app. Consulta .env.example.",
+      "relative": "MC_NOTIFICATIONS_FILE debe ser una ruta completa.",
+      "missing": "El archivo de avisos no existe.",
+      "notFile": "El archivo de avisos no es un archivo normal.",
+      "unreadable": "No se puede leer el archivo de avisos.",
+      "tooLarge": "El archivo de avisos es demasiado grande.",
+      "invalid": "El archivo de avisos no es JSON válido. Corrígelo a mano. No se cambió nada.",
+      "wrongType": "El archivo de avisos tiene un valor de tipo incorrecto en {key}. Corrígelo a mano. No se cambió nada.",
+      "stale": "El archivo cambió desde que se cargó la página, así que no se guardó nada. Haz el cambio otra vez.",
+      "busy": "El archivo se está modificando. Inténtalo de nuevo.",
+      "failed": "No se pudo guardar el archivo."
     }
   }
 }

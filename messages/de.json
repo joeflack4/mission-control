@@ -95,6 +95,7 @@
     "claims": "Behauptungen",
     "computers": "Computer",
     "offSwitch": "Notschalter",
+    "phoneNotifications": "Handy-Benachrichtigungen",
     "approvalRules": "Freigaberegeln",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2745,6 +2746,54 @@
       "bypass": "Ablehnen wirkt auch, wenn Berechtigungsfragen übergangen werden. Ob die Frage in diesem Modus erscheint, ist nicht geprüft. Verlass dich dort nicht auf Fragen.",
       "records": "Ein Eintrag enthält Zeit, Sitzung, Agent, Werkzeug und Regel. Nie den Befehl, seine Eingaben, einen Pfad oder Nachrichtentext. Deine Antwort wird aus dem Protokoll der Sitzung gelesen. Nur ein einmaliges Ja zählt als genehmigt.",
       "off": "Der Aus-Schalter kommt zuerst. Cloud-Sitzungen und Sitzungen ohne Hooks sind nicht abgedeckt. Ein Agent, der diese Dateien oder seine Einstellungen ändern kann, kann dies abschalten."
+    }
+  },
+  "phoneNotifications": {
+    "title": "Handy-Benachrichtigungen",
+    "subtitle": "Wähle, was dieser Computer an dein Handy sendet. Änderungen gelten sofort.",
+    "computer": "Diese Einstellungen gelten nur für diesen Computer: {name}",
+    "loading": "Einstellungen werden geladen",
+    "loadFailed": "Die Einstellungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "todayTitle": "Heute bei ntfy",
+    "checking": "Wird geprüft...",
+    "notChecked": "Konnte nicht geprüft werden.",
+    "today": "Heute gesendete Nachrichten: {sent}. Übrig: {left} von {limit}.",
+    "low": "Nur noch wenige Nachrichten übrig: {left}. Das ist höchstens so viel, wie für Sprache reserviert ist.",
+    "shared": "ntfy zählt je Internetadresse, also zählen auch andere Computer im selben Netz mit.",
+    "finished": {
+      "label": "Push, wenn ein Agent fertig ist",
+      "help": "Sendet eine Nachricht an dein Handy, wenn ein Agent fertig ist."
+    },
+    "waiting_on_you": {
+      "label": "Push, wenn ein Agent auf dich wartet",
+      "help": "Sendet eine Nachricht an dein Handy, wenn ein Agent deine Antwort oder Zustimmung braucht."
+    },
+    "idle_reminder": {
+      "label": "Gesprochene Erinnerung bei Leerlauf",
+      "help": "Der Computer sagt noch einmal, dass die Arbeit erledigt ist, wenn eine Sitzung ungenutzt wartet."
+    },
+    "reserve_for_voice": {
+      "label": "Für Sprache reservierte Nachrichten",
+      "help": "Handy-Pushes werden ausgelassen, wenn heute noch so viele Nachrichten oder weniger übrig sind. 0 schaltet das aus."
+    },
+    "voice": "Sprachnachrichten können hier nicht ausgeschaltet werden, weil Agenten sie nutzen, wenn sie feststecken.",
+    "save": "Speichern",
+    "saved": "Gespeichert.",
+    "saveFailed": "Die Einstellungen konnten nicht gespeichert werden.",
+    "adminOnly": "Nur ein Admin kann diese Einstellungen ändern.",
+    "problem": {
+      "unset": "Um diese Seite zu nutzen, setze MC_NOTIFICATIONS_FILE auf den vollständigen Pfad deiner Benachrichtigungsdatei und starte die App neu. Siehe .env.example.",
+      "relative": "MC_NOTIFICATIONS_FILE muss ein vollständiger Pfad sein.",
+      "missing": "Die Benachrichtigungsdatei existiert nicht.",
+      "notFile": "Die Benachrichtigungsdatei ist keine normale Datei.",
+      "unreadable": "Die Benachrichtigungsdatei kann nicht gelesen werden.",
+      "tooLarge": "Die Benachrichtigungsdatei ist zu groß.",
+      "invalid": "Die Benachrichtigungsdatei ist kein gültiges JSON. Korrigiere sie von Hand. Nichts wurde geändert.",
+      "wrongType": "Die Benachrichtigungsdatei hat bei {key} einen Wert vom falschen Typ. Korrigiere ihn von Hand. Nichts wurde geändert.",
+      "stale": "Die Datei hat sich seit dem Laden der Seite geändert, daher wurde nichts gespeichert. Ändere es noch einmal.",
+      "busy": "Die Datei wird gerade geändert. Versuche es erneut.",
+      "failed": "Die Datei konnte nicht gespeichert werden."
     }
   }
 }

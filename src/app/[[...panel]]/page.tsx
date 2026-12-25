@@ -60,6 +60,7 @@ const ClaimsPanel = dynamic(() => import('@/components/panels/claims-panel').the
 const OffSwitchPanel = dynamic(() => import('@/components/panels/off-switch-panel').then(mod => mod.OffSwitchPanel), { loading: panelLoading })
 const ApprovalsPanel = dynamic(() => import('@/components/panels/approvals-panel').then(mod => mod.ApprovalsPanel), { loading: panelLoading })
 const AgentTasksPanel = dynamic(() => import('@/components/panels/agent-tasks-panel').then(mod => mod.AgentTasksPanel), { loading: panelLoading })
+const PhoneNotificationsPanel = dynamic(() => import('@/components/panels/phone-notifications-panel').then(mod => mod.PhoneNotificationsPanel), { loading: panelLoading })
 const ComputersPanel = dynamic(() => import('@/components/panels/computers-panel').then(mod => mod.ComputersPanel), { loading: panelLoading })
 const OfficePanel = dynamic(() => import('@/components/panels/office-panel').then(mod => mod.OfficePanel), { loading: panelLoading })
 const GitHubSyncPanel = dynamic(() => import('@/components/panels/github-sync-panel').then(mod => mod.GitHubSyncPanel), { loading: panelLoading })
@@ -644,6 +645,8 @@ function ContentRouter({ tab }: { tab: string }) {
       return <ApprovalsPanel />
     case 'project-needs':
       return <AgentTasksPanel />
+    case 'phone-notifications':
+      return <PhoneNotificationsPanel />
     case 'computers':
       return <ComputersPanel />
     case 'office':
