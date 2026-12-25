@@ -142,33 +142,37 @@ const programName = (word) => {
   return FOLDS_CASE ? name.toLowerCase() : name
 }
 
-/** The ways to read one simple command: as written, and with what stands in front removed. */
-function readings(words) {
-  const found = []
-  let rest = words
-  // Bounded, so that a silly command can't keep the hook busy until it times out.
-  for (let wrapped = 0; wrapped < 10; wrapped++) {
-    const first = rest.findIndex((word) => !/^[A-Za-z_]\w*\+?=/.test(word))
-    if (first < 0) return found
-    rest = rest.slice(first)
-    const program = programName(rest[0])
-    found.push([program, ...rest.slice(1)])
+/**
+ * The ways to read one simple command: as written, and with what stands in front removed.
+ * Each is a program and where its arguments start, so that nothing is copied and a long
+ * line of wrappers takes no longer than it is.
+ */
+function* readings(words, at = 0, wrappers = WRAPPERS) {
+  const skipOptions = (from, takesValue) => {
+    let next = from
+    while (next < words.length && words[next].startsWith('-')) next += takesValue.includes(words[next]) ? 2 : 1
+    return next
+  }
+  for (;;) {
+    while (at < words.length && /^[A-Za-z_]\w*\+?=/.test(words[at])) at++
+    if (at >= words.length) return
+    const program = programName(words[at])
+    const from = at + 1
+    yield { program, from }
 
     const options = Object.hasOwn(GLOBAL_OPTIONS, program) ? GLOBAL_OPTIONS[program] : null
-    if (options) {
-      let at = 1
-      while (at < rest.length && rest[at].startsWith('-')) at += options.includes(rest[at]) ? 2 : 1
-      found.push([program, ...rest.slice(at)])
-    }
+    if (options) yield { program, from: skipOptions(from, options) }
 
-    const takesValue = Object.hasOwn(WRAPPERS, program) ? WRAPPERS[program] : null
-    if (!takesValue) return found
-    let at = 1
-    while (at < rest.length && rest[at].startsWith('-')) at += takesValue.includes(rest[at]) ? 2 : 1
+    const takesValue = Object.hasOwn(wrappers, program) ? wrappers[program] : null
+    if (!takesValue) return
+    at = skipOptions(from, takesValue)
     if (program === 'timeout') at++
-    rest = rest.slice(at)
   }
-  return found
+}
+
+/** Whether one reading of a command starts with the wanted words. */
+function startsWords(words, { program, from }, wanted) {
+  return program === wanted[0] && wanted.every((word, at) => at === 0 || words[from + at - 1] === word)
 }
 
 function commandStartsWith(command, prefix) {
@@ -178,9 +182,10 @@ function commandStartsWith(command, prefix) {
   // What runs inside $(...) or backticks within double quotes counts too.
   const inner = [...command.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)].map((match) => match[1] ?? match[2])
   return [command, ...inner].some((text) =>
-    splitCommand(text).some((words) =>
-      readings(words).some((reading) => wanted.every((word, at) => reading[at] === word)),
-    ),
+    splitCommand(text).some((words) => {
+      for (const reading of readings(words)) if (startsWords(words, reading, wanted)) return true
+      return false
+    }),
   )
 }
 
@@ -389,55 +394,99 @@ function shellCommands(text) {
   return out
 }
 
-/** More options that may stand before a subcommand, on top of git's and gh's. */
-const MORE_OPTIONS = {
+/** Options that take a value, wherever they stand, so that the value isn't read as a subcommand. */
+const VALUE_OPTIONS = {
   npm: ['--prefix', '-C', '-w', '--workspace', '--registry', '--userconfig'],
   pnpm: ['-C', '--dir', '--filter', '-F'],
-  docker: ['--context', '-H', '--host', '--config', '-l', '--log-level'],
+  docker: ['--context', '-H', '--host', '--config', '-l', '--log-level', '-f', '--file', '-p', '--project-name', '--env-file', '--profile'],
   kubectl: ['-n', '--namespace', '--context', '--kubeconfig', '--cluster'],
-  gcloud: ['--project', '--account', '--configuration', '--format', '--verbosity'],
+  helm: ['-n', '--namespace', '--kube-context', '--kubeconfig'],
+  gcloud: ['--project', '--account', '--configuration', '--format', '--verbosity', '--region'],
   aws: ['--profile', '--region', '--endpoint-url', '--output'],
+  gh: ['-R', '--repo'],
+  vercel: ['--token', '-t', '--scope', '-S', '--cwd', '--local-config', '-A', '--global-config', '-Q'],
+  fly: ['-a', '--app', '-c', '--config', '-t', '--access-token'],
+  flyctl: ['-a', '--app', '-c', '--config', '-t', '--access-token'],
+  firebase: ['-P', '--project', '--token', '--config', '--account'],
+}
+/** Other names of the same program. */
+const ALIASES = { vc: 'vercel', 'firebase-tools': 'firebase', 'netlify-cli': 'netlify' }
+/** The long forms too. Only here: the off switch reads commands as it did. */
+const APPROVAL_WRAPPERS = {
+  ...WRAPPERS,
+  sudo: [...WRAPPERS.sudo, '--user', '--group', '--host', '--prompt', '--chdir', '--role', '--type', '--other-user', '--close-from'],
+  timeout: [...WRAPPERS.timeout, '--signal', '--kill-after'],
 }
 const RUNNERS = [['npx'], ['bunx'], ['pnpm', 'exec'], ['pnpm', 'dlx'], ['yarn', 'dlx'], ['npm', 'exec']]
+const SHELLS = ['sh', 'bash', 'zsh']
 
-/** The ways to read one command for approvals: as the off switch does, and a few more. */
+/** The ways to read one command for approvals: as the off switch does, also past npx and the like. */
 function approvalReadings(words) {
   const found = []
-  const queue = readings(words)
-  for (let n = 0; n < queue.length && n < 100; n++) {
-    const [first, ...args] = queue[n]
-    // "vercel@latest" is vercel.
-    const program = first.replace(/(?!^)@.*$/, '')
-    found.push([program, ...args])
-    const options = Object.hasOwn(MORE_OPTIONS, program) ? MORE_OPTIONS[program] : null
-    if (options) {
-      let at = 0
-      while (at < args.length && args[at].startsWith('-')) at += options.includes(args[at]) ? 2 : 1
-      if (at > 0) found.push([program, ...args.slice(at)])
-    }
-    const runner = RUNNERS.find((each) => each.every((word, at) => queue[n][at] === word))
-    if (runner) {
-      let at = runner.length
-      while (at < queue[n].length && queue[n][at].startsWith('-')) at += ['-p', '--package'].includes(queue[n][at]) ? 2 : 1
-      queue.push(...readings(queue[n].slice(at)))
+  let at = 0
+  for (let ran = 0; at !== null && ran < 5; ran++) {
+    const start = at
+    at = null
+    for (const reading of readings(words, start, APPROVAL_WRAPPERS)) {
+      found.push(reading)
+      const first = reading.from - 1
+      const runner = RUNNERS.find((each) => each.every((word, n) => words[first + n] === word))
+      if (!runner) continue
+      at = first + runner.length
+      while (at < words.length && words[at].startsWith('-')) at += ['-p', '--package'].includes(words[at]) ? 2 : 1
     }
   }
   return found
 }
 
-const HOME = os.homedir()
-const plain = (args) => args.filter((arg) => !arg.startsWith('-'))
-const has = (args, ...flags) => args.some((arg) => flags.includes(arg.split('=')[0]))
-/** Asking for help or a dry run changes nothing. */
-const harmless = (args) =>
-  args.some((arg) => arg === '--help' || (arg.startsWith('--dry-run') && !/=(false|none)$/.test(arg)))
-/** The first words that are not options are these. */
-const sub = (args, ...words) => {
-  const found = plain(args)
-  return words.every((word, at) => word.split('|').includes(found[at]))
+/** One reading as the patterns see it: the program, all its arguments, and those that aren't options. */
+function forPatterns(words, { program, from }) {
+  // "vercel@latest" is vercel.
+  const version = program.indexOf('@', 1)
+  let name = version < 0 ? program : program.slice(0, version)
+  if (Object.hasOwn(ALIASES, name)) name = ALIASES[name]
+  const args = words.slice(from)
+  const takesValue = Object.hasOwn(VALUE_OPTIONS, name) ? VALUE_OPTIONS[name] : []
+  const plain = []
+  for (let at = 0; at < args.length; at++) {
+    if (!args[at].startsWith('-')) plain.push(args[at])
+    else if (takesValue.includes(args[at])) at++
+  }
+  return { program: name, args, plain }
 }
+
+/** What a here-string or a heredoc gives a shell to run. */
+function fedTo(words, input) {
+  const at = words.findIndex((word) => word.startsWith('<<<'))
+  const string = at < 0 ? '' : words[at].slice(3) || (words[at + 1] ?? '')
+  return `${string}\n${input}`
+}
+
+/** Where a `cd` leads, or null when that can't be told. */
+function changedFolder(here, target) {
+  const full = withHome(target ?? HOME)
+  if (full.includes('$') || full === '-') return null
+  if (path.isAbsolute(full)) return path.resolve(full)
+  return here === null ? null : path.resolve(here, full)
+}
+
+const HOME = os.homedir()
+const withHome = (target) => target.replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, HOME)
+const has = (args, ...flags) => args.some((arg) => flags.includes(arg.split('=')[0]))
+/** For these `-h` asks for help. For others, such as psql, it names a host. */
+const SHORT_HELP = [
+  'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'gem', 'twine', 'poetry', 'uv', 'gh', 'git', 'docker', 'podman', 'gcloud', 'az', 'doctl', 'heroku', 'stripe',
+  'terraform', 'tofu', 'terragrunt', 'vercel', 'netlify', 'fly', 'flyctl', 'firebase', 'wrangler', 'kubectl', 'helm',
+]
+/** Asking for help or a dry run changes nothing. */
+const harmless = (program, args) =>
+  args.some((arg) => arg === '--help' || (arg.startsWith('--dry-run') && !/=(false|none)$/.test(arg))) ||
+  // `gh repo create -h` is its home page.
+  (SHORT_HELP.includes(program) && !(program === 'gh' && args[0] === 'repo') && args.some((arg) => arg === '-h' || arg === '-help'))
+/** The first words that are not options are these. */
+const sub = (plain, ...words) => words.every((word, at) => word.split('|').includes(plain[at]))
 /** `word` is among the first few words that are not options. */
-const among = (args, word, first) => plain(args).slice(0, first).includes(word)
+const among = (plain, word, first) => plain.slice(0, first).includes(word)
 
 function removal(program, args) {
   if (program !== 'rm' || !args.some((arg) => /^-[a-zA-Z]*[rR]|^--recursive$/.test(arg))) return null
@@ -445,25 +494,51 @@ function removal(program, args) {
   return args.filter((arg, at) => !arg.startsWith('-') && !/^\d*[<>]/.test(arg) && !/^\d*[<>]+$/.test(args[at - 1] ?? ''))
 }
 
-const BUILD_FOLDERS = ['node_modules', 'dist', 'build', 'out', 'target', 'coverage', '.next', '.turbo', '.cache', '__pycache__', '.pytest_cache', 'tmp']
-function scratch(target) {
-  const names = target.split('/')
-  if (names.includes('..')) return false
-  if (/^(\/private)?\/(tmp|var\/folders)\/[^*]|^\$\{?TMPDIR\}?\/./.test(target)) return true
-  return !target.includes('$') && names.some((name) => BUILD_FOLDERS.includes(name))
+const BUILD_FOLDERS = [
+  'node_modules', 'dist', 'build', 'out', 'target', 'coverage', '.next', '.turbo', '.cache', '__pycache__', '.pytest_cache', 'tmp',
+  '.venv', 'venv', 'test-results', 'playwright-report',
+]
+const namesBelow = (folder, target) => {
+  const rest = path.relative(folder, target)
+  return rest === '' || rest.startsWith('..') ? null : rest.split('/')
 }
 
-const homeOrRoot = (target) => {
-  if (target === '') return false
-  let end = target.length
-  while (end > 0 && '/*.'.includes(target[end - 1]) && (target[end - 1] !== '.' || target[end - 2] === '/')) end--
-  return ['', '~', '$HOME', '${HOME}', HOME, '/Users', '/home'].includes(target.slice(0, end))
+/**
+ * Whether deleting this loses nothing that can't be made again: a temporary folder, or a
+ * build folder. A build folder's name doesn't count for the project itself, nor, outside
+ * the project, for one in or just below the home folder, such as ~/projects/build.
+ */
+function scratch(target, here, project) {
+  if (target.split('/').includes('..')) return false
+  if (/^(\/private)?\/(tmp|var\/folders)\/[^*]|^\$\{?TMPDIR\}?\/./.test(target)) return true
+  const full = withHome(target)
+  if (full.includes('$')) return false
+  const built = (names) => names.some((name) => BUILD_FOLDERS.includes(name))
+  if (!path.isAbsolute(full) && here === null) return built(full.split('/'))
+  const resolved = path.resolve(here ?? '/', full)
+  if (typeof project === 'string') {
+    if (resolved === project || project.startsWith(`${resolved}/`)) return false
+    const inside = project === HOME ? null : namesBelow(project, resolved)
+    if (inside) return built(inside)
+  }
+  const atHome = namesBelow(HOME, resolved)
+  return atHome ? built(atHome.slice(2)) : built(resolved.split('/'))
+}
+
+const ROOTS = ['', HOME, '/Users', '/home']
+function homeOrRoot(target, movedHome) {
+  if (target === '*' || target === './*') return movedHome
+  if (!/^[/~$]/.test(target)) return false
+  const full = withHome(target)
+  let end = full.length
+  while (end > 0 && '/*.'.includes(full[end - 1]) && (full[end - 1] !== '.' || full[end - 2] === '/')) end--
+  return ROOTS.includes(full.slice(0, end))
 }
 
 /** What a `git push` would overwrite or remove, or null if it only adds. */
 function destructivePush(program, args) {
-  if (program !== 'git' || args[0] !== 'push' || harmless(args) || args.includes('-n')) return null
-  const refs = plain(args.slice(1)).slice(1)
+  if (program !== 'git' || args[0] !== 'push' || args.includes('-n')) return null
+  const refs = args.slice(1).filter((arg) => !arg.startsWith('-')).slice(1)
   const flags = args.filter((arg) => arg.startsWith('-'))
   const destroys =
     flags.some((flag) => /^--(force$|force-with-lease|mirror$|delete$)|^-[a-zA-Z]*[fd]/.test(flag)) ||
@@ -473,106 +548,118 @@ function destructivePush(program, args) {
 const isMain = (ref) => ['main', 'master'].includes(ref.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, ''))
 
 const SQL_PROGRAMS = ['psql', 'mysql', 'mariadb', 'sqlite3', 'duckdb', 'clickhouse-client', 'sqlcmd', 'snowsql', 'bq', 'cockroach']
-const DROPS = /\b(drop\s+(table|database|schema)|truncate\s+table)\b/i
+const DROPS = /\bdrop\s+(table|database|schema)\b|\btruncate\s+(table\b|[\w."`]+)/i
 
 /** An MCP tool's own name, without its server. */
 const mcpName = (tool) =>
   tool.startsWith('mcp__') ? tool.slice(tool.lastIndexOf('__') + 2).toLowerCase().replaceAll('-', '_') : ''
 const named = (...names) => (tool) => names.includes(mcpName(tool))
+/** Messages between Claude sessions on this computer aren't sent to anyone. */
+const sends = (...names) => (tool) => !tool.startsWith('mcp__ccd_') && names.includes(mcpName(tool))
 const filled = (value) => Array.isArray(value) && value.length > 0
 
 /**
- * The built-in patterns. `command` looks at one reading of a command: the program, its
- * arguments and what a heredoc feeds it. `tool` looks at a tool call. The page says in
- * plain words what each one matches, under the same id.
+ * The built-in patterns. `command` looks at one reading of a command: the program, all its
+ * arguments, those that aren't options, and what else is known about the line. `tool` looks
+ * at a tool call. The page says in plain words what each one matches, under the same id.
  */
 const PATTERNS = {
   publish: {
-    'npm-publish': { command: (p, a) => ['npm', 'pnpm', 'yarn', 'bun'].includes(p) && (sub(a, 'publish') || sub(a, 'npm', 'publish')) && !harmless(a) },
+    'npm-publish': { command: (p, a, w) => ['npm', 'pnpm', 'yarn', 'bun'].includes(p) && (sub(w, 'publish') || sub(w, 'npm', 'publish')) },
     'package-publish': {
-      command: (p, a) => !harmless(a) && ((['cargo', 'poetry', 'uv'].includes(p) && sub(a, 'publish')) || (p === 'gem' && sub(a, 'push')) || (p === 'twine' && sub(a, 'upload'))),
+      command: (p, a, w) =>
+        (p === 'cargo' && sub(w, 'publish') && !a.includes('-n')) ||
+        (['poetry', 'uv'].includes(p) && sub(w, 'publish')) ||
+        (p === 'gem' && sub(w, 'push')) ||
+        (p === 'twine' && sub(w, 'upload')) ||
+        (/^python[\d.]*$/.test(p) && a.includes('-m') && a[a.indexOf('-m') + 1] === 'twine' && a[a.indexOf('-m') + 2] === 'upload'),
     },
-    'gh-release': { command: (p, a) => p === 'gh' && sub(a, 'release', 'create|upload') && !harmless(a) },
+    'gh-release': { command: (p, a, w) => p === 'gh' && sub(w, 'release', 'create|upload') },
     'docker-push': {
-      command: (p, a) => ['docker', 'podman'].includes(p) && !harmless(a) && (sub(a, 'push') || sub(a, 'image|compose|manifest', 'push') || (sub(a, 'buildx') && a.includes('--push'))),
+      command: (p, a, w) =>
+        ['docker', 'podman'].includes(p) &&
+        (sub(w, 'push') || sub(w, 'image|compose|manifest', 'push') ||
+          ((sub(w, 'build|buildx') || sub(w, 'image|compose', 'build')) && has(a, '--push') && !a.includes('--push=false'))),
     },
     'repo-public': {
-      command: (p, a) => p === 'gh' && ((sub(a, 'repo', 'edit') && /--visibility[= ]public\b/.test(a.join(' '))) || (sub(a, 'repo', 'create') && a.includes('--public'))),
+      command: (p, a, w) => p === 'gh' && ((sub(w, 'repo', 'edit') && /--visibility[= ]public\b/.test(a.join(' '))) || (sub(w, 'repo', 'create') && a.includes('--public'))),
     },
   },
   deploy: {
     'gcloud-deploy': {
-      command: (p, a) => p === 'gcloud' && !harmless(a) && !sub(a, 'logging|config|help|topic') && (among(a, 'deploy', 3) || sub(a, 'builds', 'submit')),
+      command: (p, a, w) =>
+        p === 'gcloud' && !sub(w, 'logging|config|help|topic') &&
+        (among(w, 'deploy', 3) || sub(w, 'builds', 'submit') || sub(w, 'run', 'services', 'update|update-traffic|replace')),
     },
-    'terraform-apply': { command: (p, a) => ['terraform', 'tofu', 'terragrunt'].includes(p) && sub(a, 'apply') && !harmless(a) },
+    'terraform-apply': { command: (p, a, w) => ['terraform', 'tofu', 'terragrunt'].includes(p) && sub(w, 'apply') },
     vercel: {
-      command: (p, a) => p === 'vercel' && !harmless(a) && !has(a, '--version', '-v', '-h') && (plain(a).length === 0 || sub(a, 'deploy|promote|rollback') || a.includes('--prod')),
+      command: (p, a, w) => p === 'vercel' && !has(a, '--version', '-v') && (w.length === 0 || sub(w, 'deploy|promote|rollback') || a.includes('--prod')),
     },
     'other-deploy': {
-      command: (p, a) => !harmless(a) && ((['netlify', 'fly', 'flyctl', 'firebase', 'wrangler'].includes(p) && sub(a, 'deploy')) || (p === 'wrangler' && sub(a, 'publish'))),
+      command: (p, a, w) =>
+        (['netlify', 'fly', 'flyctl', 'firebase', 'wrangler'].includes(p) && sub(w, 'deploy')) ||
+        (p === 'wrangler' && (sub(w, 'publish') || sub(w, 'pages', 'deploy|publish'))),
     },
-    'workflow-run': { command: (p, a) => p === 'gh' && sub(a, 'workflow', 'run') && !harmless(a) },
-    'kubectl-apply': { command: (p, a) => !harmless(a) && ((p === 'kubectl' && sub(a, 'apply|replace|rollout')) || (p === 'helm' && sub(a, 'install|upgrade|rollback'))) },
+    'workflow-run': { command: (p, a, w) => p === 'gh' && sub(w, 'workflow', 'run') },
+    'kubectl-apply': {
+      command: (p, a, w) => (p === 'kubectl' && (sub(w, 'apply|replace') || sub(w, 'rollout', 'restart|undo'))) || (p === 'helm' && sub(w, 'install|upgrade|rollback')),
+    },
   },
   delete: {
     'rm-recursive': {
-      command: (p, a) => {
+      command: (p, a, w, { here, project }) => {
         const targets = removal(p, a)
-        return targets !== null && (targets.length === 0 || !targets.every(scratch))
+        return targets !== null && (targets.length === 0 || !targets.every((target) => scratch(target, here, project)))
       },
     },
-    'gh-delete': { command: (p, a) => p === 'gh' && sub(a, 'repo|release', 'delete') && !harmless(a) },
+    'gh-delete': { command: (p, a, w) => p === 'gh' && sub(w, 'repo|release', 'delete') },
     'git-force-push': { command: (p, a) => destructivePush(p, a) !== null },
     'drop-data': {
-      command: (p, a, input) => p === 'dropdb' || (p === 'bq' && sub(a, 'rm')) || (SQL_PROGRAMS.includes(p) && DROPS.test(`${a.join(' ')}\n${input}`)),
+      command: (p, a, w, { input }) => p === 'dropdb' || (p === 'bq' && sub(w, 'rm')) || (SQL_PROGRAMS.includes(p) && DROPS.test(`${a.join(' ')}\n${input}`)),
       tool: (tool, input) => ['execute_sql', 'run_sql', 'apply_migration', 'query'].includes(mcpName(tool)) && DROPS.test(String(input?.query ?? input?.sql ?? '')),
     },
     'bucket-delete': {
-      command: (p, a) =>
-        !harmless(a) &&
-        ((p === 'gsutil' && (sub(a, 'rb') || (sub(a, 'rm') && a.some((arg) => /^-[a-zA-Z]*[rR]/.test(arg))))) ||
-          (p === 'gcloud' && sub(a, 'storage', 'rm') && has(a, '-r', '-R', '--recursive')) ||
-          (p === 'aws' && sub(a, 's3', 'rb|rm') && (sub(a, 's3', 'rb') || a.includes('--recursive')))),
+      command: (p, a, w) =>
+        (p === 'gsutil' && (sub(w, 'rb') || (sub(w, 'rm') && a.some((arg) => /^-[a-zA-Z]*[rR]/.test(arg))))) ||
+        (p === 'gcloud' && sub(w, 'storage', 'rm') && has(a, '-r', '-R', '--recursive')) ||
+        (p === 'aws' && sub(w, 's3', 'rb|rm') && (sub(w, 's3', 'rb') || a.includes('--recursive'))),
     },
     'cloud-delete': {
-      command: (p, a) =>
-        !harmless(a) &&
-        ((p === 'gcloud' && among(a, 'delete', 5)) || (p === 'kubectl' && sub(a, 'delete')) || (['terraform', 'tofu', 'terragrunt'].includes(p) && sub(a, 'destroy'))),
+      command: (p, a, w) =>
+        (p === 'gcloud' && among(w, 'delete', 5)) || (p === 'kubectl' && sub(w, 'delete')) || (['terraform', 'tofu', 'terragrunt'].includes(p) && sub(w, 'destroy')),
     },
   },
   send: {
-    'send-message-tool': { tool: named('send_message', 'send', 'post_message', 'send_dm', 'reply', 'reply_all', 'send_reply', 'slack_send_message', 'slack_post_message') },
-    'send-mail-tool': { tool: named('send_email', 'send_mail', 'send_draft', 'forward', 'forward_email') },
+    'send-message-tool': { tool: sends('send_message', 'send', 'post_message', 'send_dm', 'reply', 'reply_all', 'send_reply', 'slack_send_message', 'slack_post_message') },
+    'send-mail-tool': { tool: sends('send_email', 'send_mail', 'send_draft', 'forward', 'forward_email') },
     'invite-tool': {
       tool: (tool, input) =>
-        named('send_invite', 'send_invitation', 'invite', 'invite_user', 'share_file', 'respond_to_event')(tool) ||
-        (named('create_event', 'update_event')(tool) && (filled(input?.attendees) || filled(input?.attendeeEmails))),
+        sends('send_invite', 'send_invitation', 'invite', 'invite_user', 'share_file', 'respond_to_event')(tool) ||
+        (sends('create_event', 'update_event')(tool) && (filled(input?.attendees) || filled(input?.attendeeEmails))),
     },
-    'mail-command': { command: (p, a) => ['mail', 'mailx', 'sendmail', 'mutt', 'msmtp'].includes(p) && !harmless(a) },
+    'mail-command': { command: (p) => ['mail', 'mailx', 'sendmail', 'mutt', 'msmtp'].includes(p) },
   },
   spend: {
     'buy-tool': {
       tool: named('purchase', 'buy', 'checkout', 'place_order', 'create_order', 'create_payment', 'create_payment_intent', 'create_checkout_session', 'create_subscription', 'upgrade_plan', 'upgrade_subscription', 'buy_domain', 'purchase_domain'),
     },
     'cloud-create': {
-      command: (p, a) =>
-        !harmless(a) &&
-        ((p === 'gcloud' && among(a, 'create', 4) && plain(a).slice(0, 3).some((word) => ['instances', 'clusters'].includes(word))) ||
-          (p === 'aws' && (sub(a, 'ec2', 'run-instances') || sub(a, 'rds', 'create-db-instance') || sub(a, 'eks', 'create-cluster'))) ||
-          (p === 'az' && sub(a, 'vm|aks', 'create')) ||
-          (p === 'doctl' && among(a, 'create', 4)) ||
-          (p === 'gh' && sub(a, 'codespace', 'create')) ||
-          (p === 'heroku' && sub(a, 'addons:create'))),
+      command: (p, a, w) =>
+        (p === 'gcloud' && among(w, 'create', 4) && w.slice(0, 3).some((word) => ['instances', 'clusters'].includes(word))) ||
+        (p === 'aws' && (sub(w, 'ec2', 'run-instances') || sub(w, 'rds', 'create-db-instance') || sub(w, 'eks', 'create-cluster'))) ||
+        (p === 'az' && sub(w, 'vm|aks', 'create')) ||
+        (p === 'doctl' && among(w, 'create', 4)) ||
+        (p === 'gh' && sub(w, 'codespace', 'create')) ||
+        (p === 'heroku' && sub(w, 'addons:create')),
     },
     'domain-buy': {
-      command: (p, a) =>
-        !harmless(a) &&
-        ((p === 'gcloud' && sub(a, 'domains', 'registrations', 'register')) || (p === 'vercel' && sub(a, 'domains', 'buy')) || (p === 'aws' && sub(a, 'route53domains', 'register-domain'))),
+      command: (p, a, w) =>
+        (p === 'gcloud' && sub(w, 'domains', 'registrations', 'register')) || (p === 'vercel' && sub(w, 'domains', 'buy')) || (p === 'aws' && sub(w, 'route53domains', 'register-domain')),
     },
-    'stripe-charge': { command: (p, a) => p === 'stripe' && sub(a, 'charges|payment_intents|subscriptions', 'create') },
+    'stripe-charge': { command: (p, a, w) => p === 'stripe' && sub(w, 'charges|payment_intents|subscriptions', 'create') },
   },
   never: {
-    'rm-home-root': { command: (p, a) => removal(p, a)?.some(homeOrRoot) === true },
+    'rm-home-root': { command: (p, a, w, { movedHome }) => removal(p, a)?.some((target) => homeOrRoot(target, movedHome)) === true },
     'force-push-main': { command: (p, a) => destructivePush(p, a)?.some(isMain) === true },
     'disk-erase': {
       command: (p, a) => p.startsWith('mkfs') || (p === 'diskutil' && /^(erase|partition|zero|secureErase)/.test(a[0] ?? '')) || (p === 'dd' && a.some((arg) => /^of=\/dev\/(r?disk|sd|nvme)/.test(arg))),
@@ -598,18 +685,38 @@ function parseApprovals(data) {
   return data
 }
 
+/**
+ * The commands of a line in order, with what a shell is fed read as commands too. Each
+ * carries where it runs, as far as the `cd`s before it tell.
+ */
+function readCommands(text, project) {
+  const found = []
+  let here = project
+  let moved = false
+  const read = (line, depth) => {
+    for (const { words, input } of shellCommands(line)) {
+      const ways = approvalReadings(words)
+      // No pattern is about a wrapper itself, so its many arguments aren't copied.
+      const split = ways.filter((way) => !Object.hasOwn(APPROVAL_WRAPPERS, way.program)).map((way) => forPatterns(words, way))
+      const movedHome = moved && here !== null && ROOTS.includes(here === '/' ? '' : here)
+      found.push({ words, ways, split, context: { input, here, project, movedHome } })
+      if (words[0] === 'cd' || words[0] === 'pushd') {
+        moved = true
+        here = changedFolder(here, words.slice(1).find((word) => word === '-' || !word.startsWith('-')))
+      }
+      if (depth < 5 && split.some(({ program }) => SHELLS.includes(program))) read(fedTo(words, input), depth + 1)
+    }
+  }
+  read(text, 0)
+  return found
+}
+
 /** The tool call as approval rules see it: each command is split up once. */
 function approvalCall(call) {
   const tool = String(call.tool_name)
   const text = COMMAND_TOOLS.includes(tool) ? call.tool_input?.command : null
-  const commands = typeof text === 'string'
-    ? shellCommands(text).map(({ words, input }) => {
-        const readings = approvalReadings(words)
-        // Each reading is split once, not once for every pattern.
-        return { readings, split: readings.map(([program, ...args]) => [program, args]), input }
-      })
-    : []
-  return { tool, input: call.tool_input, commands }
+  const project = typeof call.cwd === 'string' && path.isAbsolute(call.cwd) ? path.resolve(call.cwd) : null
+  return { tool, input: call.tool_input, commands: typeof text === 'string' ? readCommands(text, project) : [] }
 }
 
 function ownMatches(rule, call) {
@@ -620,12 +727,14 @@ function ownMatches(rule, call) {
   const wanted = splitCommand(rule.value)[0]
   if (!wanted) return false
   wanted[0] = programName(wanted[0])
-  return call.commands.some((command) => command.readings.some((reading) => wanted.every((word, at) => reading[at] === word)))
+  return call.commands.some(({ words, ways }) => ways.some((way) => startsWords(words, way, wanted)))
 }
 
 function patternMatches(pattern, call) {
   if (pattern.tool?.(call.tool, call.input)) return true
-  return Boolean(pattern.command) && call.commands.some(({ split, input }) => split.some(([program, args]) => pattern.command(program, args, input)))
+  return Boolean(pattern.command) && call.commands.some(({ split, context }) =>
+    split.some(({ program, args, plain }) => !harmless(program, args) && pattern.command(program, args, plain, context)),
+  )
 }
 
 /** Every rule that matches, the one that counts first: the strongest effect. */
@@ -662,14 +771,16 @@ function note(call, match) {
     mode: short(call.permission_mode),
   })
   try {
-    if (fs.statSync(APPROVALS_LOG).size > APPROVALS_MAX_BYTES) {
-      fs.renameSync(APPROVALS_LOG, `${APPROVALS_LOG}.${Date.now()}-${process.pid}`)
-    }
+    const log = fs.lstatSync(APPROVALS_LOG, { throwIfNoEntry: false })
+    // A link, a pipe or a folder in the log's place is left alone.
+    if (log && !log.isFile()) return
+    if (log && log.size > APPROVALS_MAX_BYTES) fs.renameSync(APPROVALS_LOG, `${APPROVALS_LOG}.${Date.now()}-${process.pid}`)
   } catch {
-    // No log yet, or another call has just rotated it.
+    // Another call has just rotated it.
   }
   try {
-    fs.appendFileSync(APPROVALS_LOG, `${line}\n`, { mode: 0o600 })
+    // The break in front keeps a line that was cut off from swallowing this one.
+    fs.appendFileSync(APPROVALS_LOG, `\n${line}\n`, { mode: 0o600 })
   } catch {
     // The decision matters more than the record of it.
   }
@@ -684,13 +795,15 @@ const APPROVAL_WHAT = {
 /** A broken approvals file is left out, and said so at most every ten minutes. */
 function brokenApprovals(call) {
   try {
-    if (Date.now() - fs.statSync(BROKEN_SEEN).mtimeMs < 600_000) return null
+    if (Date.now() - fs.lstatSync(BROKEN_SEEN).mtimeMs < 600_000) return null
   } catch {
     // Not said yet.
   }
   note(call, { rule: 'broken-approvals-file', kind: 'broken', effect: 'off' })
   try {
-    fs.writeFileSync(BROKEN_SEEN, '', { mode: 0o600 })
+    // Made anew, so that nothing a link points to is emptied.
+    fs.rmSync(BROKEN_SEEN, { force: true })
+    fs.writeFileSync(BROKEN_SEEN, '', { mode: 0o600, flag: 'wx' })
   } catch {
     // It will be said again.
   }
@@ -700,7 +813,9 @@ function brokenApprovals(call) {
 function approve(call) {
   let approvals
   try {
-    if (fs.statSync(APPROVALS).size > 100 * 1024) throw new Error('too big')
+    const file = fs.statSync(APPROVALS)
+    // A pipe would keep the hook waiting until Claude Code stops it.
+    if (!file.isFile() || file.size > 100 * 1024) throw new Error('not a small file')
     approvals = parseApprovals(JSON.parse(fs.readFileSync(APPROVALS, 'utf8')))
   } catch (error) {
     return error.code === 'ENOENT' ? null : brokenApprovals(call)
