@@ -640,7 +640,7 @@ function ContentRouter({ tab }: { tab: string }) {
       return <ClaimsPanel />
     case 'off-switch':
       return <OffSwitchPanel />
-    case 'approvals':
+    case 'approval-rules':
       return <ApprovalsPanel />
     case 'project-needs':
       return <AgentTasksPanel />

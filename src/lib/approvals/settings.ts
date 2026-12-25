@@ -51,7 +51,9 @@ function isSettings(data: any): data is ApprovalSettings {
 /** Nothing set when there is no file. Throws if the file is there and broken. */
 export function readApprovals(): ApprovalSettings {
   try {
-    if (fs.statSync(approvalsPath()).size <= MAX_BYTES) {
+    const file = fs.statSync(approvalsPath())
+    // Only a plain file is read: a pipe would keep the app waiting.
+    if (file.isFile() && file.size <= MAX_BYTES) {
       const data = JSON.parse(fs.readFileSync(approvalsPath(), 'utf8'))
       if (isSettings(data)) return data
     }

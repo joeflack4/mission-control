@@ -3901,7 +3901,7 @@
           "Approvals"
         ],
         "summary": "The approval rules, whether the hook applies them, the numbers and the latest matched calls",
-        "description": "Any signed-in user can read. Records never hold a command, its input, a path or message text.",
+        "description": "Any signed-in user can read, and so can an API key. Records never hold a command, its input, a path or message text.",
         "operationId": "getApprovals",
         "responses": {
           "200": {
@@ -4142,7 +4142,7 @@
           "Approvals"
         ],
         "summary": "Which approval rules would match a command or a tool",
-        "description": "Any signed-in user. Nothing is run.",
+        "description": "Any signed-in user or API key. Nothing is run. One test at a time for each caller.",
         "operationId": "testApprovals",
         "requestBody": {
           "required": true,
@@ -4184,6 +4184,9 @@
           },
           "403": {
             "description": "Not allowed"
+          },
+          "429": {
+            "description": "A test by this caller is still running, or too many requests"
           },
           "409": {
             "description": "The approvals file is broken"

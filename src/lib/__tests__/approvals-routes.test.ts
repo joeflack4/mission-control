@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Who may do what through the approvals routes, against made-up folders.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -80,6 +81,60 @@ describe('who may', () => {
     const { matches } = await (await tryOut({ type: 'command', value: 'npm publish' })).json()
     expect(matches).toMatchObject([{ rule: 'npm-publish', kind: 'publish', effect: 'off' }])
     expect(fs.existsSync(file())).toBe(false)
+  })
+})
+
+describe('reading with a key', () => {
+  it('is possible with the global API key, and no text says otherwise', async () => {
+    Object.assign(state, { role: 'admin', id: 0 })
+    expect((await get()).settings).toEqual({ version: 1, kinds: {}, own: [] })
+    expect((await tryOut({ type: 'tool', value: 'Bash' })).status).toBe(200)
+    const texts = JSON.parse(fs.readFileSync('messages/en.json', 'utf8')).approvals
+    expect(texts.forbidden).not.toMatch(/only a signed-in user/i)
+    const api = JSON.parse(fs.readFileSync('openapi.json', 'utf8')).paths
+    expect(api['/api/approvals'].get.description).toContain('API key')
+    expect(api['/api/approvals/test'].post.description).toContain('API key')
+  })
+})
+
+describe('test a command', () => {
+  it('leaves the app free while it runs, and runs one at a time for each person', async () => {
+    let ticked = false
+    setImmediate(() => (ticked = true))
+    const first = tryOut({ type: 'command', value: 'npm publish' })
+    const second = await tryOut({ type: 'command', value: 'npm publish' })
+    expect(second.status).toBe(429)
+    expect((await second.json()).error).toContain('still running')
+    Object.assign(state, { id: 2 })
+    const other = tryOut({ type: 'tool', value: 'Bash' })
+    expect((await first).status).toBe(200)
+    expect((await other).status).toBe(200)
+    expect(ticked).toBe(true)
+    // Free again afterwards.
+    Object.assign(state, { id: 1 })
+    expect((await tryOut({ type: 'tool', value: 'Bash' })).status).toBe(200)
+  })
+
+  it('counts an approvals file that is a pipe as broken, without waiting for it', async () => {
+    fs.mkdirSync(path.dirname(file()), { recursive: true })
+    execFileSync('mkfifo', [file()])
+    expect((await get()).settings).toBeNull()
+  })
+})
+
+describe('the menu', () => {
+  it('gives the page a name of its own in every language', () => {
+    for (const name of fs.readdirSync('messages')) {
+      const texts = JSON.parse(fs.readFileSync(path.join('messages', name), 'utf8'))
+      expect(texts.nav.approvalRules, name).not.toBe(texts.nav.approvals)
+      expect(texts.approvals.title, name).toBe(texts.nav.approvalRules)
+    }
+  })
+
+  it('names the page the same where the name is made from its id', async () => {
+    const { panelDisplayName } = await import('@/lib/panel-display-name')
+    const nav = JSON.parse(fs.readFileSync('messages/en.json', 'utf8')).nav
+    expect(panelDisplayName('approval-rules', key => nav[key] ?? null)).toBe('Approval rules')
   })
 })
 
