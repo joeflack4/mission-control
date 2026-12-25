@@ -1,0 +1,32 @@
+name: Original project
+
+# Once a week: are there releases or security advisories of the original project that this fork
+# doesn't have? Opens an issue here only when there are.
+on:
+  schedule:
+    - cron: '17 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-check
+
+jobs:
+  check:
+    # Not in copies of this fork, nor in the original project.
+    if: github.repository == 'joeflack4/mission-control-center'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: node scripts/check-upstream.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

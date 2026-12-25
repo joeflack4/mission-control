@@ -100,5 +100,6 @@ Proof comes first because it's the clearest gap in this project and in similar t
 ## Keeping up with the original
 
 - Merge each release of the original within a week, and security releases first.
+- Every Monday, a [workflow](../.github/workflows/upstream-check.yml) looks for releases and security advisories that this fork doesn't have. It opens an issue only when there are.
 - Keep new code in its own files, so merges stay small.
 - Keep the MIT license and Builderz Labs' copyright notice, and credit them in the README.
