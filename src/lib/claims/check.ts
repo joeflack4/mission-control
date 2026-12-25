@@ -218,7 +218,7 @@ async function checkPage(claim: CheckableClaim, deps: CheckDeps): Promise<CheckO
   }
   const { status } = page
   // A sign-in or "not found" page often answers 200. Where it led is not repeated.
-  if (claim.current && !samePage(url, page.finalUrl)) return unchecked('It led to another page.', url)
+  if (claim.current && !samePage(url, page.finalUrl)) return unchecked('It led to another page. Give the address it ends at.', url)
   if (status >= 200 && status < 300) {
     if (!text) return confirmed('The page loads now. This does not prove what is on it.', url)
     if (page.body === undefined) return unchecked('The page loads, but its text could not be read.', url)
