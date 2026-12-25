@@ -4546,6 +4546,111 @@
         }
       }
     },
+    "/api/claude/groups": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "The Agent Tree's groups and which session is in which",
+        "operationId": "getAgentGroups",
+        "responses": {
+          "200": {
+            "description": "Groups in the owner's order, and a map of session ID to group ID"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Read failed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Change the Agent Tree's groups (signed-in operator or admin, no API or agent keys)",
+        "operationId": "changeAgentGroups",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "rename",
+                      "move",
+                      "delete",
+                      "sort"
+                    ]
+                  },
+                  "id": {
+                    "type": "integer",
+                    "description": "Group, for rename, move and delete"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "For add and rename, up to 40 characters"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "description": "For sort"
+                  },
+                  "groupId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "For sort; null takes the session out of its group"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups afterwards"
+          },
+          "400": {
+            "description": "Not a valid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "No such group"
+          },
+          "409": {
+            "description": "Name taken or too many groups"
+          },
+          "429": {
+            "description": "Too many requests"
+          },
+          "500": {
+            "description": "Change failed"
+          }
+        }
+      }
+    },
     "/api/claude/hierarchy": {
       "get": {
         "tags": [
