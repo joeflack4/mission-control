@@ -245,7 +245,7 @@ describe('false alarms', () => {
     expect(explain(`rm -rf web/${folder}`, '/work/app')).toEqual([])
   })
 
-  it('counts a bare * as the home or root folder only after a cd that went there', () => {
+  it('counts a bare * as the home or root folder only in that folder', () => {
     for (const command of ['rm -rf *', 'rm -rf ./*', 'cd build && rm -rf *', 'cd ~ && cd projects/x && rm -rf *', 'cd "$SOMEWHERE" && rm -rf *']) {
       expect(explain(command), command).toContain('rm-recursive')
       expect(explain(command), command).not.toContain('rm-home-root')
@@ -253,8 +253,8 @@ describe('false alarms', () => {
     for (const command of ['cd && rm -rf *', 'cd ~ && rm -rf *', 'cd "$HOME"; rm -rf ./*', 'cd / && ls && rm -rf *', `cd ${os.homedir()} && rm -rf *`, 'cd ~/a && cd .. && rm -rf *']) {
       expect(explain(command), command).toContain('rm-home-root')
     }
-    // Where the session is doesn't count: only what the command itself does.
-    expect(explain('rm -rf *', os.homedir())).not.toContain('rm-home-root')
+    // A session that is already there counts too.
+    expect(explain('rm -rf *', os.homedir())).toContain('rm-home-root')
   })
 
   it('does not take a build folder’s name for the project itself, or for one just below home', () => {

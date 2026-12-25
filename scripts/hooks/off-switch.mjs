@@ -526,8 +526,8 @@ function scratch(target, here, project) {
 }
 
 const ROOTS = ['', HOME, '/Users', '/home']
-function homeOrRoot(target, movedHome) {
-  if (target === '*' || target === './*') return movedHome
+function homeOrRoot(target, atHome) {
+  if (target === '*' || target === './*') return atHome
   if (!/^[/~$]/.test(target)) return false
   const full = withHome(target)
   let end = full.length
@@ -659,7 +659,7 @@ const PATTERNS = {
     'stripe-charge': { command: (p, a, w) => p === 'stripe' && sub(w, 'charges|payment_intents|subscriptions', 'create') },
   },
   never: {
-    'rm-home-root': { command: (p, a, w, { movedHome }) => removal(p, a)?.some((target) => homeOrRoot(target, movedHome)) === true },
+    'rm-home-root': { command: (p, a, w, { atHome }) => removal(p, a)?.some((target) => homeOrRoot(target, atHome)) === true },
     'force-push-main': { command: (p, a) => destructivePush(p, a)?.some(isMain) === true },
     'disk-erase': {
       command: (p, a) => p.startsWith('mkfs') || (p === 'diskutil' && /^(erase|partition|zero|secureErase)/.test(a[0] ?? '')) || (p === 'dd' && a.some((arg) => /^of=\/dev\/(r?disk|sd|nvme)/.test(arg))),
@@ -692,16 +692,14 @@ function parseApprovals(data) {
 function readCommands(text, project) {
   const found = []
   let here = project
-  let moved = false
   const read = (line, depth) => {
     for (const { words, input } of shellCommands(line)) {
       const ways = approvalReadings(words)
       // No pattern is about a wrapper itself, so its many arguments aren't copied.
       const split = ways.filter((way) => !Object.hasOwn(APPROVAL_WRAPPERS, way.program)).map((way) => forPatterns(words, way))
-      const movedHome = moved && here !== null && ROOTS.includes(here === '/' ? '' : here)
-      found.push({ words, ways, split, context: { input, here, project, movedHome } })
+      const atHome = here !== null && ROOTS.includes(here === '/' ? '' : here)
+      found.push({ words, ways, split, context: { input, here, project, atHome } })
       if (words[0] === 'cd' || words[0] === 'pushd') {
-        moved = true
         here = changedFolder(here, words.slice(1).find((word) => word === '-' || !word.startsWith('-')))
       }
       if (depth < 5 && split.some(({ program }) => SHELLS.includes(program))) read(fedTo(words, input), depth + 1)
