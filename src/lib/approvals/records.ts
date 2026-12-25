@@ -40,11 +40,17 @@ export function readLog(now = Date.now()): number {
     let settled: boolean
     let lines: string[]
     try {
-      // Looked at before reading: what was old then is read whole. A link or a pipe isn't read.
-      const found = fs.lstatSync(file)
-      if (!found.isFile()) continue
-      settled = name !== LOG_NAME && now - found.mtimeMs > SETTLED_MS
-      lines = fs.readFileSync(file, 'utf8').split('\n')
+      // A link isn't opened, and a pipe isn't waited for.
+      const open = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0))
+      try {
+        // Looked at before reading: what was old then is read whole.
+        const found = fs.fstatSync(open)
+        if (!found.isFile()) continue
+        settled = name !== LOG_NAME && now - found.mtimeMs > SETTLED_MS
+        lines = fs.readFileSync(open, 'utf8').split('\n')
+      } finally {
+        fs.closeSync(open)
+      }
     } catch {
       continue
     }

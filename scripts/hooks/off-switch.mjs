@@ -865,13 +865,22 @@ function brokenApprovals(call) {
   return { systemMessage: `Mission Control's approvals file (${APPROVALS}) can't be read, so no approval rule is applied. Fix it on the Approval rules page, or delete that file.` }
 }
 
+function readApprovals() {
+  // Without waiting: a pipe would keep the hook here until Claude Code stops it.
+  const file = fs.openSync(APPROVALS, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0))
+  try {
+    const found = fs.fstatSync(file)
+    if (!found.isFile() || found.size > 100 * 1024) throw new Error('not a small file')
+    return parseApprovals(JSON.parse(fs.readFileSync(file, 'utf8')))
+  } finally {
+    fs.closeSync(file)
+  }
+}
+
 function approve(call) {
   let approvals
   try {
-    const file = fs.statSync(APPROVALS)
-    // A pipe would keep the hook waiting until Claude Code stops it.
-    if (!file.isFile() || file.size > 100 * 1024) throw new Error('not a small file')
-    approvals = parseApprovals(JSON.parse(fs.readFileSync(APPROVALS, 'utf8')))
+    approvals = readApprovals()
   } catch (error) {
     return error.code === 'ENOENT' ? null : brokenApprovals(call)
   }
