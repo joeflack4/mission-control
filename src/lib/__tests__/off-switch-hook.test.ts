@@ -220,6 +220,17 @@ describe('command rules', () => {
     expect(run(call({ tool_input: { command: 'git push' } })).ends).toBe(false)
   })
 
+  it.each([10, 11, 200])('reads past %i wrapper words', count => {
+    expect(stopped(`${'env '.repeat(count)}git push`)).toBe(true)
+    expect(stopped(`${'sudo -u demo '.repeat(count)}git push`)).toBe(true)
+  })
+
+  it('reads past a very long line of wrappers before Claude Code would stop waiting', () => {
+    const started = Date.now()
+    expect(stopped(`${'sudo A=1 '.repeat(100_000)}git push`)).toBe(true)
+    expect(Date.now() - started).toBeLessThan(3000)
+  }, 20_000)
+
   it('cannot see into a script or sh -c', () => {
     expect(stopped('sh -c "git push"')).toBe(false)
     expect(stopped('./release.sh')).toBe(false)

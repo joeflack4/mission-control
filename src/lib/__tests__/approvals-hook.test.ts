@@ -50,7 +50,7 @@ function run(input: unknown, args: string[] = []) {
 }
 const lines = (): Array<Record<string, unknown>> => {
   try {
-    return fs.readFileSync(path.join(dir, 'approvals.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    return fs.readFileSync(path.join(dir, 'approvals.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
   } catch {
     return []
   }
@@ -220,6 +220,119 @@ describe('effects', () => {
   })
 })
 
+describe('false alarms', () => {
+  const explain = (command: string, cwd?: string) =>
+    (JSON.parse(execFileSync(process.execPath, [SOURCE, '--explain'], {
+      input: JSON.stringify({ approvals: every('ask'), call: { tool_name: 'Bash', tool_input: { command }, cwd } }), encoding: 'utf8',
+    })) as Array<{ rule: string }>).map(match => match.rule)
+
+  it.each([
+    'kubectl rollout status deploy/x', 'kubectl rollout history deploy/x', 'npm publish -h', 'gh release create -h', 'terraform apply -help',
+    'kubectl apply -h', 'gcloud run deploy -h', 'docker push -h', 'vercel -h', 'cargo publish -n',
+  ])('says nothing about %j', command => {
+    expect(explain(command)).toEqual([])
+  })
+
+  it('still counts `-h` where it names a host or a home page, and the other rollouts', () => {
+    expect(explain('psql -h db.example -c "drop table x"')).toContain('drop-data')
+    expect(explain('gh repo create demo/a --public -h https://example.com')).toContain('repo-public')
+    expect(explain('kubectl rollout restart deploy/x')).toContain('kubectl-apply')
+    expect(explain('kubectl rollout undo deploy/x')).toContain('kubectl-apply')
+  })
+
+  it.each(['.venv', 'venv', 'test-results', 'playwright-report'])('%s is a build folder', folder => {
+    expect(explain(`rm -rf ${folder}`)).toEqual([])
+    expect(explain(`rm -rf web/${folder}`, '/work/app')).toEqual([])
+  })
+
+  it('counts a bare * as the home or root folder only after a cd that went there', () => {
+    for (const command of ['rm -rf *', 'rm -rf ./*', 'cd build && rm -rf *', 'cd ~ && cd projects/x && rm -rf *', 'cd "$SOMEWHERE" && rm -rf *']) {
+      expect(explain(command), command).toContain('rm-recursive')
+      expect(explain(command), command).not.toContain('rm-home-root')
+    }
+    for (const command of ['cd && rm -rf *', 'cd ~ && rm -rf *', 'cd "$HOME"; rm -rf ./*', 'cd / && ls && rm -rf *', `cd ${os.homedir()} && rm -rf *`, 'cd ~/a && cd .. && rm -rf *']) {
+      expect(explain(command), command).toContain('rm-home-root')
+    }
+    // Where the session is doesn't count: only what the command itself does.
+    expect(explain('rm -rf *', os.homedir())).not.toContain('rm-home-root')
+  })
+
+  it('does not take a build folder’s name for the project itself, or for one just below home', () => {
+    const home = os.homedir()
+    const app = `${home}/projects/app`
+    const asks = (command: string, cwd?: string) => explain(command, cwd).includes('rm-recursive')
+    expect(asks('rm -rf ~/projects/build', app)).toBe(true)
+    expect(asks('rm -rf ~/build', app)).toBe(true)
+    expect(asks(`rm -rf ${home}/projects/build`)).toBe(true)
+    expect(asks('rm -rf ~/projects/app/build', app)).toBe(false)
+    expect(asks('rm -rf ~/projects/app/build', `${home}/elsewhere/deep`)).toBe(false)
+    expect(asks('rm -rf build', app)).toBe(false)
+    expect(asks('rm -rf dist', `${home}/app`)).toBe(false)
+    // The project is called build.
+    expect(asks(`rm -rf ${home}/projects/x/build`, `${home}/projects/x/build`)).toBe(true)
+    expect(asks('rm -rf ../build', `${home}/projects/x/build`)).toBe(true)
+    expect(asks('rm -rf /work/build', '/work/build/sub')).toBe(true)
+    expect(asks('cd ~ && rm -rf build', app)).toBe(true)
+  })
+
+  it('leaves messages between Claude sessions out of Send', () => {
+    approvals(every('ask'))
+    for (const tool of ['mcp__ccd_session_mgmt__send_message', 'mcp__ccd_session__send_message']) {
+      expect(run(call('', { tool_name: tool, tool_input: {} })).stdout, tool).toBe('')
+    }
+    expect(run(call('', { tool_name: 'mcp__chat__send_message', tool_input: {} })).decision).toBe('ask')
+  })
+})
+
+describe('cheap misses', () => {
+  const data = every('ask')
+  const explain = (command: string) =>
+    (JSON.parse(execFileSync(process.execPath, [SOURCE, '--explain'], {
+      input: JSON.stringify({ approvals: data, call: { tool_name: 'Bash', tool_input: { command } } }), encoding: 'utf8',
+    })) as Array<{ rule: string }>).map(match => match.rule)
+
+  it.each([
+    ['npm-publish', "bash <<EOF\nnpm publish\nEOF"],
+    ['npm-publish', "sh <<'EOF'\nnpm publish\nEOF"],
+    ['npm-publish', 'sudo zsh -s <<EOF\nnpm publish\nEOF'],
+    ['npm-publish', 'bash <<< "npm publish"'],
+    ['npm-publish', "sh <<<'cd x && npm publish'"],
+    ['npm-publish', 'bash <<A\nbash <<B\nnpm publish\nB\nA'],
+    ['vercel', 'vercel --token x deploy'],
+    ['other-deploy', 'fly -a app deploy'],
+    ['other-deploy', 'firebase --project p deploy'],
+    ['kubectl-apply', 'helm -n prod upgrade a b'],
+    ['docker-push', 'docker compose -f x.yml push'],
+    ['workflow-run', 'gh workflow -R demo/a run ci.yml'],
+    ['gh-release', 'gh release -R demo/a create v1'],
+    ['gh-delete', 'gh repo -R demo/a delete'],
+    ['gcloud-deploy', 'gcloud builds --region x submit'],
+    ['docker-push', 'docker build --push .'],
+    ['docker-push', 'docker buildx build --push=true .'],
+    ['other-deploy', 'npx firebase-tools deploy'],
+    ['other-deploy', 'npx netlify-cli deploy'],
+    ['vercel', 'vc --prod'],
+    ['other-deploy', 'wrangler pages deploy dist'],
+    ['package-publish', 'python -m twine upload dist/*'],
+    ['package-publish', 'python3.12 -u -m twine upload dist/*'],
+    ['gcloud-deploy', 'gcloud run services update svc --image x'],
+    ['gcloud-deploy', 'gcloud run services update-traffic svc --to-latest'],
+    ['gcloud-deploy', 'gcloud run services replace svc.yaml'],
+    ['drop-data', 'psql db -c "TRUNCATE users"'],
+    ['npm-publish', 'sudo --user demo npm publish'],
+    ['npm-publish', 'timeout --signal KILL 5 npm publish'],
+  ])('%s: %j', (rule, command) => {
+    expect(explain(command.replaceAll('\\n', '\n'))).toContain(rule)
+  })
+
+  it.each([
+    'cat <<EOF\nnpm publish\nEOF', 'grep x <<< "npm publish"', 'docker build --push=false .', 'docker compose -f push.yml up',
+    'python -m pip install twine', 'gcloud run services describe svc', 'vercel --token deploy ls', 'psql db -c "select truncate(1.5, 0)"',
+  ])('not %j', command => {
+    expect(explain(command)).toEqual([])
+  })
+})
+
 describe('with the off switch', () => {
   it.each([['ask'], ['refuse'], ['record']])('the off switch wins over %s, and nothing else is recorded', effect => {
     approvals(every(effect))
@@ -276,7 +389,47 @@ describe('a broken approvals file', () => {
   })
 })
 
+describe('files that are not plain files', () => {
+  it('counts an approvals file that is a pipe as broken, without waiting for it', () => {
+    execFileSync('mkfifo', [path.join(dir, 'approvals.json')])
+    const started = Date.now()
+    const result = spawnSync(process.execPath, [script], { input: JSON.stringify(call('npm publish')), encoding: 'utf8', timeout: 4000 })
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout).systemMessage).toContain('approvals')
+    expect(Date.now() - started).toBeLessThan(4000)
+  })
+
+  it('does not write its log through a link', () => {
+    approvals(every('refuse'))
+    const elsewhere = path.join(root, 'elsewhere')
+    fs.writeFileSync(elsewhere, 'keep')
+    fs.symlinkSync(elsewhere, path.join(dir, 'approvals.jsonl'))
+    expect(run(call('npm publish')).decision).toBe('deny')
+    expect(fs.readFileSync(elsewhere, 'utf8')).toBe('keep')
+  })
+
+  it('does not empty what a link in the marker’s place points to', () => {
+    fs.writeFileSync(path.join(dir, 'approvals.json'), '{')
+    const elsewhere = path.join(root, 'elsewhere')
+    fs.writeFileSync(elsewhere, 'keep')
+    fs.utimesSync(elsewhere, 0, 0)
+    fs.symlinkSync(elsewhere, path.join(dir, 'approvals.broken-logged'))
+    fs.lutimesSync(path.join(dir, 'approvals.broken-logged'), 0, 0)
+    run(call('ls'))
+    expect(fs.readFileSync(elsewhere, 'utf8')).toBe('keep')
+  })
+})
+
 describe('the record', () => {
+  it('begins each line with a line break, so that a cut-off one can’t swallow it', () => {
+    approvals(every('record'))
+    fs.writeFileSync(path.join(dir, 'approvals.jsonl'), '{"id":"cut')
+    run(call('npm publish'))
+    const written = fs.readFileSync(path.join(dir, 'approvals.jsonl'), 'utf8').split('\n').filter(Boolean)
+    expect(written).toHaveLength(2)
+    expect(JSON.parse(written[1])).toMatchObject({ rule: 'npm-publish' })
+  })
+
   it('never holds the command, its input, a path or message text', () => {
     approvals(every('record'))
     run(call('npm publish --tag private-words ./secret/path'))
@@ -313,6 +466,8 @@ describe('odd input', () => {
     ['many substitutions', () => '$('.repeat(20_000)],
     ['many wrappers', () => 'sudo '.repeat(20_000)],
     ['open quotes', () => '"$(`'.repeat(10_000)],
+    // Quoted, with a line break in it: the old way to take off "@version" took the square of this.
+    ['a long run of @', () => `'${'@'.repeat(200_000)}\n'`],
   ])('is dealt with quickly: %s', (_, command) => {
     approvals(every('ask'))
     const started = Date.now()
