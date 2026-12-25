@@ -400,8 +400,10 @@ export async function PUT(request: NextRequest) {
     const updatedTasks: typeof tasks = []
 
     // The tasks' own checks, all of them before the first write. Like the Aegis rule, one refusal stops the batch.
-    const toDone = tasks.filter(task => task.status === 'done' && hasAegisApproval(db, task.id, workspaceId))
-    if (toDone.length > 0) {
+    // Without every Aegis approval the batch fails below, and nothing may be awaited before that:
+    // an approval arriving in between would let a task through unchecked.
+    const toDone = tasks.filter(task => task.status === 'done')
+    if (toDone.length > 0 && toDone.every(task => hasAegisApproval(db, task.id, workspaceId))) {
       const refusal = await refuseDone(toDone.map(task => task.id), workspaceId, { name: actor, id: auth.user.id })
       if (refusal) return NextResponse.json(refusal, { status: 409 })
     }
