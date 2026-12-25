@@ -1716,6 +1716,11 @@ const migrations: Migration[] = [
           checked_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_task_check_results_check ON task_check_results(check_id, id);
+        -- Set when GitHub closed a task's issue but its checks failed. Reaching "done" ends it.
+        ALTER TABLE tasks ADD COLUMN github_close_held INTEGER NOT NULL DEFAULT 0;
+        CREATE TRIGGER IF NOT EXISTS trg_task_done_ends_hold AFTER UPDATE OF status ON tasks
+          WHEN NEW.status = 'done' AND NEW.github_close_held = 1
+          BEGIN UPDATE tasks SET github_close_held = 0 WHERE id = NEW.id; END;
       `)
     }
   }

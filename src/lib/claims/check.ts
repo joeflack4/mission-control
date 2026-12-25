@@ -138,6 +138,7 @@ async function checkRuns(repo: string, pull: any, claim: CheckableClaim, deps: C
   const reply = await deps.github(`/repos/${repo}/commits/${sha}/check-runs?per_page=100`)
   if (reply.status !== 200 || !Array.isArray(reply.body?.check_runs)) return unchecked('GitHub did not return the checks.', url)
   const runs: any[] = reply.body.check_runs
+  if (claim.current) return checksNow(repo, sha, reply.body.total_count, runs, deps, url)
   if (runs.length === 0) return contradicted('This pull request has no checks.', url)
   if (reply.body.total_count > runs.length) return unchecked('There are too many checks to read them all.', url)
   // Runs that started after the claim belong to a later commit or a rerun.
@@ -146,11 +147,27 @@ async function checkRuns(repo: string, pull: any, claim: CheckableClaim, deps: C
   }
   const failed = runs.filter(run => run.status === 'completed' && !PASSING.has(run.conclusion))
   if (failed.length > 0) return contradicted(`${failed.length} of ${runs.length} checks did not pass.`, url)
-  if (claim.current && runs.some(run => run.status !== 'completed')) return unchecked('Some checks are still running.', url)
   if (runs.some(run => run.status !== 'completed' || Date.parse(run.completed_at) > claimedAt + SLACK)) {
     return contradicted('Some checks were still running when the agent said this.', url)
   }
   return confirmed(runs.length === 1 ? 'Its one check passed.' : `All ${runs.length} checks passed.`, url)
+}
+
+/** A task's own check: how the head commit stands now, by check runs and commit statuses. */
+async function checksNow(repo: string, sha: string, total: number, runs: any[], deps: CheckDeps, url: string | null): Promise<CheckOutcome> {
+  const reply = await deps.github(`/repos/${repo}/commits/${sha}/status?per_page=100`)
+  if (reply.status !== 200 || !Array.isArray(reply.body?.statuses)) return unchecked('GitHub did not return the commit status.', url)
+  const statuses: any[] = reply.body.statuses
+  const failed = runs.filter(run => run.status === 'completed' && !PASSING.has(run.conclusion)).length
+    + statuses.filter(s => s.state === 'failure' || s.state === 'error').length
+  if (failed > 0) return contradicted(`${failed} of ${runs.length + statuses.length} checks did not pass.`, url)
+  if (total > runs.length || reply.body.total_count > statuses.length) return unchecked('There are too many checks to read them all.', url)
+  if (runs.some(run => run.status !== 'completed') || statuses.some(s => s.state !== 'success')) {
+    return unchecked('Some checks are queued or still running.', url)
+  }
+  if (runs.length === 0 && statuses.length === 0) return contradicted('This pull request has no checks.', url)
+  if (!runs.some(run => run.conclusion === 'success')) return unchecked('No check run succeeded on this pull request.', url)
+  return confirmed('The checks on this pull request passed.', url)
 }
 
 async function checkCommit(claim: CheckableClaim, deps: CheckDeps): Promise<CheckOutcome> {
@@ -180,6 +197,15 @@ async function checkNumberedAnywhere(claim: CheckableClaim, deps: CheckDeps): Pr
     : { ...outcome, reason: outcome.result === 'confirmed' ? `${outcome.reason} The message didn't name the repo; this is ${repo}.` : outcome.reason }
 }
 
+/** The same address, give or take a trailing slash, "www." or case. */
+function samePage(a: string, b: string): boolean {
+  const plain = (address: string) => {
+    const { host, pathname, search } = new URL(address)
+    return `${host.replace(/^www\./, '')}${pathname.replace(/\/+$/, '')}${search}`.toLowerCase()
+  }
+  return plain(a) === plain(b)
+}
+
 async function checkPage(claim: CheckableClaim, deps: CheckDeps): Promise<CheckOutcome> {
   const url = claim.target.url!
   const recent = deps.now() - claim.claimedAt < DAY
@@ -191,6 +217,8 @@ async function checkPage(claim: CheckableClaim, deps: CheckDeps): Promise<CheckO
     return unchecked('The page could not be reached from this computer.', url)
   }
   const { status } = page
+  // A sign-in or "not found" page often answers 200. Where it led is not repeated.
+  if (claim.current && !samePage(url, page.finalUrl)) return unchecked('It led to another page.', url)
   if (status >= 200 && status < 300) {
     if (!text) return confirmed('The page loads now. This does not prove what is on it.', url)
     if (page.body === undefined) return unchecked('The page loads, but its text could not be read.', url)

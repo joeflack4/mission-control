@@ -9,6 +9,7 @@
 
 import { getDatabase, db_helpers } from './db'
 import { logger } from './logger'
+import { copyChecks } from './task-checks'
 import { isCronDue } from './schedule-parser'
 
 export interface RecurrenceMetadata {
@@ -156,6 +157,7 @@ export async function spawnRecurringTasks(): Promise<{ ok: boolean; message: str
         )
 
         const childId = Number(insertResult.lastInsertRowid)
+        copyChecks(template.id, childId, template.workspace_id, { name: 'scheduler' })
 
         // Update template: bump spawn count and last_spawned_at
         const updatedRecurrence = {

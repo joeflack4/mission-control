@@ -5,7 +5,7 @@ import { validateBody, qualityReviewSchema } from '@/lib/validation'
 import { mutationLimiter } from '@/lib/rate-limit'
 import { logger } from '@/lib/logger'
 import { eventBus } from '@/lib/event-bus'
-import { refuseDone } from '@/lib/task-checks'
+import { hasChecks, refuseDone } from '@/lib/task-checks'
 
 export async function GET(request: NextRequest) {
   const auth = requireRole(request, 'viewer')
@@ -107,10 +107,19 @@ export async function POST(request: NextRequest) {
 
     // Auto-advance task based on review outcome
     // The review is kept either way. The task only moves if its own checks pass too.
+    const statusNow = () => (db.prepare('SELECT status FROM tasks WHERE id = ? AND workspace_id = ?').get(taskId, workspaceId) as { status?: string } | undefined)?.status
+    const statusBefore = statusNow()
+    const waits = status === 'approved' && hasChecks(taskId, workspaceId)
     const refusal = status === 'approved'
       ? await refuseDone(taskId, workspaceId, { name: auth.user.username, id: auth.user.id }, { automatic: true })
       : null
-    if (status === 'approved' && !refusal) {
+    // Running the checks takes a while. A newer review, or a move made meanwhile, stands.
+    const overtaken = waits && (
+      statusNow() !== statusBefore
+      || (db.prepare('SELECT MAX(id) AS id FROM quality_reviews WHERE task_id = ? AND workspace_id = ?').get(taskId, workspaceId) as { id: number }).id !== Number(result.lastInsertRowid)
+    )
+
+    if (status === 'approved' && !refusal && !overtaken) {
       db.prepare('UPDATE tasks SET status = ?, updated_at = unixepoch() WHERE id = ? AND workspace_id = ?')
         .run('done', taskId, workspaceId)
       eventBus.broadcast('task.status_changed', {
@@ -133,7 +142,7 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    return NextResponse.json({ success: true, id: result.lastInsertRowid, ...(refusal ? { done: false, refusal } : {}) })
+    return NextResponse.json({ success: true, id: result.lastInsertRowid, ...(refusal ? { done: false, refusal } : overtaken ? { done: false } : {}) })
   } catch (error) {
     logger.error({ err: error }, 'POST /api/quality-review error')
     return NextResponse.json({ error: 'Failed to create quality review' }, { status: 500 })

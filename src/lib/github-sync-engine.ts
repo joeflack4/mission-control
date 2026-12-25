@@ -82,10 +82,14 @@ export async function pushTaskToGitHub(
 
     const labels = [...nonMcLabels, statusLabel.name, priorityLabel.name]
 
+    // Closed on GitHub while the task's checks still failed: not ours to reopen.
+    const held = state === 'open' && existingIssue.state === 'closed'
+      && (db.prepare('SELECT github_close_held AS held FROM tasks WHERE id = ? AND workspace_id = ?').get(task.id, task.workspace_id) as { held?: number } | undefined)?.held === 1
+
     await updateIssue(repo, task.github_issue_number, {
       title: task.title,
       body: task.description || '',
-      state,
+      ...(held ? {} : { state }),
       labels,
     })
 
@@ -228,8 +232,12 @@ export async function pullFromGitHub(
         const priority = labelToPriority(labelNames)
         // A closed issue doesn't finish a task whose checks fail. The rest is still copied,
         // and the checks run again only when the issue changes again.
-        if (status === 'done' && await refuseDone(existingTask.id, workspaceId, { name: 'github-sync' }, { automatic: true })) {
-          status = (db.prepare('SELECT status FROM tasks WHERE id = ?').get(existingTask.id) as { status: string } | undefined)?.status ?? existingTask.status
+        let held = false
+        if (status === 'done' && existingTask.status !== 'done') {
+          held = Boolean(await refuseDone(existingTask.id, workspaceId, { name: 'github-sync' }, { automatic: true }))
+          // Running them takes a while, and a move made meanwhile stands.
+          const now = (db.prepare('SELECT status FROM tasks WHERE id = ?').get(existingTask.id) as { status: string } | undefined)?.status
+          if (now && (held || now !== existingTask.status)) status = now
         }
 
         db.prepare(`
@@ -245,6 +253,10 @@ export async function pullFromGitHub(
           now, now,
           existingTask.id, workspaceId
         )
+        // A later push must leave this issue closed. An issue seen open again ends that.
+        if (held || issue.state === 'open') {
+          db.prepare('UPDATE tasks SET github_close_held = ? WHERE id = ? AND workspace_id = ?').run(held ? 1 : 0, existingTask.id, workspaceId)
+        }
 
         pulled++
         db_helpers.logActivity(

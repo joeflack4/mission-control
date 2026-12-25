@@ -12,7 +12,7 @@ import { pushTaskToGitHub, syncTaskOutbound } from '@/lib/github-sync-engine';
 import { pushTaskToGnap } from '@/lib/gnap-sync';
 import { config } from '@/lib/config';
 import { requireWorkspaceId } from '@/lib/enforcement/workspace-scope';
-import { refuseDone } from '@/lib/task-checks';
+import { freshSince, judgeDone, refuseDone, type Refusal } from '@/lib/task-checks';
 
 function formatTicketRef(prefix?: string | null, num?: number | null): string | undefined {
   if (!prefix || typeof num !== 'number' || !Number.isFinite(num) || num <= 0) return undefined
@@ -400,13 +400,13 @@ export async function PUT(request: NextRequest) {
     const updatedTasks: typeof tasks = []
 
     // The tasks' own checks, all of them before the first write. Like the Aegis rule, one refusal stops the batch.
-    // Without every Aegis approval the batch fails below, and nothing may be awaited before that:
-    // an approval arriving in between would let a task through unchecked.
-    const toDone = tasks.filter(task => task.status === 'done')
-    if (toDone.length > 0 && toDone.every(task => hasAegisApproval(db, task.id, workspaceId))) {
-      const refusal = await refuseDone(toDone.map(task => task.id), workspaceId, { name: actor, id: auth.user.id })
+    const since = freshSince()
+    const toCheck = tasks.filter(task => task.status === 'done' && hasAegisApproval(db, task.id, workspaceId)).map(task => task.id)
+    if (toCheck.length > 0) {
+      const refusal = await refuseDone(toCheck, workspaceId, { name: actor, id: auth.user.id })
       if (refusal) return NextResponse.json(refusal, { status: 409 })
     }
+    let refused: Refusal | null = null
 
     const transaction = db.transaction((tasksToUpdate: any[]) => {
       for (const task of tasksToUpdate) {
@@ -416,6 +416,11 @@ export async function PUT(request: NextRequest) {
 
         if (task.status === 'done' && !hasAegisApproval(db, task.id, workspaceId)) {
           throw new Error(`Aegis approval required for task ${task.id}`)
+        }
+
+        // Asked again with each write: nothing gets to "done" on the strength of an earlier look.
+        if (task.status === 'done' && (refused = judgeDone(task.id, workspaceId, since))) {
+          throw new Error(refused.error)
         }
 
         if (task.status === 'done') {
@@ -439,7 +444,12 @@ export async function PUT(request: NextRequest) {
       }
     });
     
-    transaction(tasks);
+    try {
+      transaction(tasks);
+    } catch (error) {
+      if (refused) return NextResponse.json(refused, { status: 409 })
+      throw error
+    }
 
     // Broadcast status changes to SSE clients + outbound sync
     for (const task of updatedTasks) {
