@@ -15,6 +15,8 @@ import type { NewCheck } from './schema'
 
 /** A confirmed result this fresh is not asked for again. */
 const REUSE_MS = 60_000
+/** Nor is a failed one this fresh, when a task is moved (not on "Check now"). */
+const REUSE_FAILED_MS = 10_000
 const CHECK_TIMEOUT_MS = 30_000
 const RESULTS_KEPT = 50
 const RESULTS_SHOWN = 10
@@ -144,12 +146,13 @@ async function runOne(check: TaskCheck, deps: CheckDeps): Promise<CheckOutcome> 
   }
 }
 
-/** Run a task's checks and keep each result. With `reuseSince`, fresh confirmed ones are left alone. */
+/** Run a task's checks and keep each result. With `reuseSince`, fresh ones are left alone. */
 export async function runChecks(taskId: number, workspaceId: number, deps: CheckDeps = taskCheckDeps(), reuseSince?: number): Promise<void> {
   if (!checksAllowed(workspaceId)) return
   const due = listChecks(taskId, workspaceId).filter(check => {
     const last = check.results[0]
-    return !(reuseSince !== undefined && last?.result === 'confirmed' && last.checkedAt >= reuseSince)
+    if (reuseSince === undefined || !last) return true
+    return last.checkedAt < (last.result === 'confirmed' ? reuseSince : deps.now() - REUSE_FAILED_MS)
   })
   const db = getDatabase()
   await Promise.all(due.map(async check => {
@@ -173,13 +176,46 @@ export interface Refusal {
   total: number
 }
 
+/** How old a confirmed result may be for a move that starts now. */
+export const freshSince = (now = Date.now()) => now - REUSE_MS
+
+/**
+ * What stored results say about moving a task to "done" right now. Contacts nothing,
+ * so a write can ask it inside its own transaction.
+ */
+export function judgeDone(taskId: number, workspaceId: number, since: number): Refusal | null {
+  const task = getDatabase().prepare('SELECT status FROM tasks WHERE id = ? AND workspace_id = ?').get(taskId, workspaceId) as { status: string } | undefined
+  if (!task || task.status === 'done' || !hasChecks(taskId, workspaceId)) return null
+  const checks = listChecks(taskId, workspaceId)
+  const allowed = checksAllowed(workspaceId)
+  const passed = allowed ? checks.filter(c => c.results[0]?.result === 'confirmed' && c.results[0].checkedAt >= since) : []
+  if (passed.length === checks.length) return null
+  const why = allowed ? '' : ' Checks cannot run in a strict workspace.'
+  const error = `Not done: ${passed.length} of ${checks.length} checks of task ${taskId} are confirmed.${why}`
+  return { code: 'task_checks_failed', error, taskId, confirmed: passed.length, total: checks.length }
+}
+
+/** A comment for a move nobody was waiting on, unless it would only repeat the last one. */
+function comment(taskId: number, workspaceId: number, error: string): void {
+  const db = getDatabase()
+  const lines = listChecks(taskId, workspaceId)
+    .filter(c => c.results[0]?.result !== 'confirmed')
+    .map(c => `- ${c.kind}: ${c.results[0]?.reason ?? 'Not checked.'}`)
+  const content = [error, ...lines].join('\n')
+  const last = db.prepare("SELECT content FROM comments WHERE task_id = ? AND workspace_id = ? AND author = 'checks' ORDER BY id DESC LIMIT 1")
+    .get(taskId, workspaceId) as { content: string } | undefined
+  if (last?.content === content) return
+  db.prepare('INSERT INTO comments (task_id, author, content, created_at, workspace_id) VALUES (?, ?, ?, ?, ?)')
+    .run(taskId, 'checks', content, Math.floor(Date.now() / 1000), workspaceId)
+}
+
 /**
  * The one gate to "done". Null means go ahead: the task has no checks, is done
  * already, or all its checks are confirmed now. Never throws for a task with checks.
  *
  * Call it for every task that is about to move, then write without awaiting anything
- * else, so nothing can change in between. `automatic` is for moves nobody is waiting
- * on: the reason is then also left as a comment on the task.
+ * else. `automatic` is for moves nobody is waiting on: the reason is then also left as
+ * a comment on the task.
  */
 export async function refuseDone(
   taskIds: number | number[],
@@ -197,7 +233,7 @@ export async function refuseDone(
   if (due.length === 0) return null
 
   const deps = options.deps ?? taskCheckDeps()
-  const since = deps.now() - REUSE_MS
+  const since = freshSince(deps.now())
   for (const id of due) {
     try {
       await runChecks(id, workspaceId, deps, since)
@@ -206,23 +242,33 @@ export async function refuseDone(
     }
   }
 
-  // Judged only after every run, from what is stored, and asked again for every task:
-  // a check added in the meantime has no result.
-  for (const id of ids.filter(needsChecks)) {
-    const checks = listChecks(id, workspaceId)
-    const passed = checks.filter(c => c.results[0]?.result === 'confirmed' && c.results[0].checkedAt >= since)
-    if (passed.length === checks.length) continue
-    const why = checksAllowed(workspaceId) ? '' : ' Checks cannot run in a strict workspace.'
-    const error = `Not done: ${passed.length} of ${checks.length} checks of task ${id} are confirmed.${why}`
+  // Judged only after every run, and for every task, so a check added in the meantime counts.
+  for (const id of ids) {
+    const refusal = judgeDone(id, workspaceId, since)
+    if (!refusal) continue
     const detail = {
-      checks: checks.map(c => ({ check_id: c.id, kind: c.kind, result: c.results[0]?.result ?? 'unchecked', reason: c.results[0]?.reason ?? null })),
+      checks: listChecks(id, workspaceId).map(c => ({ check_id: c.id, kind: c.kind, result: c.results[0]?.result ?? 'unchecked', reason: c.results[0]?.reason ?? null })),
     }
-    record('task_done_refused', id, workspaceId, actor, error, detail)
-    if (options.automatic) {
-      db.prepare('INSERT INTO comments (task_id, author, content, created_at, workspace_id) VALUES (?, ?, ?, ?, ?)')
-        .run(id, 'checks', [error, ...detail.checks.filter(c => c.result !== 'confirmed').map(c => `- ${c.kind}: ${c.reason ?? 'Not checked.'}`)].join('\n'), Math.floor(Date.now() / 1000), workspaceId)
-    }
-    return { code: 'task_checks_failed', error, taskId: id, confirmed: passed.length, total: checks.length }
+    record('task_done_refused', id, workspaceId, actor, refusal.error, detail)
+    if (options.automatic) comment(id, workspaceId, refusal.error)
+    return refusal
   }
   return null
+}
+
+/** A task made from a recurring one carries the same checks. */
+export function copyChecks(fromTaskId: number, toTaskId: number, workspaceId: number, actor: Actor): void {
+  const { changes } = getDatabase().prepare(`
+    INSERT INTO task_checks (task_id, workspace_id, kind, target, created_by, created_at)
+    SELECT ?, workspace_id, kind, target, created_by, ? FROM task_checks
+    WHERE task_id = ? AND workspace_id = ? AND removed_at IS NULL ORDER BY id
+  `).run(toTaskId, Date.now(), fromTaskId, workspaceId)
+  if (changes) record('task_checks_copied', toTaskId, workspaceId, actor, `Copied ${changes} checks from task ${fromTaskId}`, { from_task_id: fromTaskId, count: changes })
+}
+
+/** Deleting a task takes its checks with it, so the audit trail keeps what they were. */
+export function auditDeletedChecks(taskId: number, workspaceId: number, actor: Actor): void {
+  const checks = listChecks(taskId, workspaceId).map(c => ({ check_id: c.id, kind: c.kind, target: c.target, result: c.results[0]?.result ?? null }))
+  if (checks.length === 0) return
+  logAuditEvent({ action: 'task_deleted_with_checks', actor: actor.name, actor_id: actor.id, target_type: 'task', target_id: taskId, detail: { checks }, workspace_id: workspaceId })
 }

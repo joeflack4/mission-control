@@ -12,8 +12,8 @@ import { syncTaskOutbound } from '@/lib/github-sync-engine';
 import { removeTaskFromGnap } from '@/lib/gnap-sync';
 import { config } from '@/lib/config';
 import { requireAgentTaskAccess, requireWorkspaceId } from '@/lib/enforcement/workspace-scope';
-import { hasChecks, refuseDone } from '@/lib/task-checks';
-import { isAgent } from '@/lib/task-checks/access';
+import { auditDeletedChecks, hasChecks, refuseDone } from '@/lib/task-checks';
+import { denyKeys } from '@/lib/signed-in';
 
 function formatTicketRef(prefix?: string | null, num?: number | null): string | undefined {
   if (!prefix || typeof num !== 'number' || !Number.isFinite(num) || num <= 0) return undefined
@@ -471,9 +471,11 @@ export async function DELETE(
     const taskDeny = requireAgentTaskAccess(auth.user, (task as Task).assigned_to ?? null);
     if (taskDeny) return taskDeny;
 
-    // Deleting and making it again would be a way round its checks.
-    if (isAgent(auth.user) && hasChecks(taskId, workspaceId)) {
-      return NextResponse.json({ error: 'Agents cannot delete a task that has checks' }, { status: 403 });
+    // Its checks go with it, so this takes a signed-in person, like removing one.
+    if (hasChecks(taskId, workspaceId)) {
+      const denied = denyKeys(auth.user);
+      if (denied) return denied;
+      auditDeletedChecks(taskId, workspaceId, { name: auth.user.username, id: auth.user.id });
     }
 
     // Delete task (cascades will handle comments)

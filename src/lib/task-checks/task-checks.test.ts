@@ -80,6 +80,9 @@ import { GET as COUNTS } from '@/app/api/tasks/checks/route'
 import { POST as REVIEW } from '@/app/api/quality-review/route'
 import { pullFromGitHub } from '@/lib/github-sync-engine'
 import { runAegisReviews } from '@/lib/task-dispatch'
+import { pushTaskToGitHub } from '@/lib/github-sync-engine'
+import { spawnRecurringTasks } from '@/lib/recurring-tasks'
+import { fetchIssue, updateIssue } from '@/lib/github'
 import { listChecks } from '.'
 import type { NewCheck } from './schema'
 
@@ -105,12 +108,16 @@ const approve = (id: number) => state.db.prepare("INSERT INTO quality_reviews (t
 const add = (id: number, check: unknown) => CHANGE(request(`/api/tasks/${id}/checks`, 'POST', { action: 'add', check }), params(id))
 const run = (id: number) => CHANGE(request(`/api/tasks/${id}/checks`, 'POST', { action: 'run' }), params(id))
 const finish = (id: number) => PUT_ONE(request(`/api/tasks/${id}`, 'PUT', { status: 'done' }), params(id))
+/** As if the last results were fetched a while ago. */
+const age = () => state.db.prepare('UPDATE task_check_results SET checked_at = checked_at - 20000').run()
 const results = (id: number) => listChecks(id, 1).map(c => c.results[0]?.result)
 
 const PR = '/repos/demo/app/pulls/1'
 const ISSUE = '/repos/demo/app/issues/2'
 const SHA = 'b'.repeat(40)
 const RUNS = `/repos/demo/app/commits/${SHA}/check-runs?per_page=100`
+const STATUS = `/repos/demo/app/commits/${SHA}/status?per_page=100`
+const statusReply = (...states: string[]) => ({ status: 200, body: { total_count: states.length, statuses: states.map(s => ({ state: s })) } })
 const URL_ = 'https://demo.example.com/'
 const file = () => path.join(folder, 'report.txt')
 
@@ -132,6 +139,7 @@ function allTrue() {
     [PR]: { status: 200, body: { merged_at: '2026-01-01T00:00:00Z', head: { sha: SHA } } },
     [ISSUE]: { status: 200, body: { state: 'closed', closed_at: '2026-01-01T00:00:00Z' } },
     [RUNS]: runsReply('success'),
+    [STATUS]: statusReply(),
   }
   state.pages = { [URL_]: { status: 200, body: '<h1>Version 2</h1>', complete: true } }
   fs.writeFileSync(file(), 'made up')
@@ -212,7 +220,11 @@ describe('every way to done', () => {
     await add(id, kinds.pr_merged.check)
     return id
   }
-  const merge = () => { state.github[PR].body.merged_at = '2026-01-01T00:00:00Z' }
+  /** The pull request gets merged, some time after the last look. */
+  const merge = () => {
+    state.github[PR].body.merged_at = '2026-01-01T00:00:00Z'
+    age()
+  }
 
   it('single update: refused, then allowed', async () => {
     const id = await blocked()
@@ -243,7 +255,7 @@ describe('every way to done', () => {
     expect([status(plain), status(id)]).toEqual(['done', 'done'])
   })
 
-  it('bulk update: a task that gets a check or an approval while others are checked does not slip through', async () => {
+  it('bulk update: judges every task again when the batch is written', async () => {
     const id = await blocked()
     const late = newTask()
     approve(id)
@@ -255,15 +267,16 @@ describe('every way to done', () => {
     expect((await moving).status).toBe(409)
     expect([status(id), status(late)]).toEqual(['review', 'review'])
 
-    // An approval that arrives during the checks must not count for this batch.
+    // An approval that arrives during the checks does not stand in for the task's own checks.
     const checked = await blocked()
     approve(checked)
     merge()
     const unapproved = newTask()
+    await add(unapproved, kinds.issue_closed.check)
     state.onCall = () => approve(unapproved)
     const batch = await PUT_MANY(request('/api/tasks', 'PUT', { tasks: [{ id: checked, status: 'done' }, { id: unapproved, status: 'done' }] }))
-    expect(batch.status).toBe(403)
-    expect(status(unapproved)).toBe('review')
+    expect(batch.status).toBe(409)
+    expect([status(checked), status(unapproved)]).toEqual(['review', 'review'])
   })
 
   it('a submitted review is kept but does not finish the task', async () => {
@@ -353,6 +366,220 @@ describe('every way to done', () => {
   })
 })
 
+describe('bulk update with other ids in the batch', () => {
+  const move = (...ids: number[]) => PUT_MANY(request('/api/tasks', 'PUT', { tasks: ids.map(id => ({ id, status: 'done' })) }))
+  async function failing() {
+    const id = newTask()
+    approve(id)
+    state.github[PR].body.merged_at = null
+    await add(id, kinds.pr_merged.check)
+    return id
+  }
+
+  it.each(['missing', 'from another workspace'])('still checks the real task next to one %s', async which => {
+    const id = await failing()
+    const other = which === 'missing' ? 999_999 : newTask('review', { workspace_id: 2 })
+    expect((await move(other, id)).status).toBe(409)
+    expect((await move(id, other)).status).toBe(409)
+    expect(status(id)).toBe('review')
+  })
+
+  it('asks again for a done task that the same batch takes back first', async () => {
+    const id = await failing()
+    state.db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(id)
+    const response = await PUT_MANY(request('/api/tasks', 'PUT', { tasks: [{ id, status: 'review' }, { id, status: 'done' }] }))
+    expect(response.status).toBe(409)
+    expect(status(id)).toBe('done')
+    expect(state.db.prepare("SELECT COUNT(*) AS n FROM activities WHERE type = 'task_updated'").get().n).toBe(0)
+  })
+})
+
+describe('a review that waited for the checks', () => {
+  const review = (id: number, verdict: string) => REVIEW(request('/api/quality-review', 'POST', { taskId: id, reviewer: 'aegis', status: verdict, notes: 'x' }))
+  async function checked(taskStatus = 'review') {
+    const id = newTask(taskStatus)
+    await add(id, kinds.pr_merged.check)
+    return id
+  }
+  const later = (id: number) => state.db.prepare("INSERT INTO quality_reviews (task_id, reviewer, status, workspace_id) VALUES (?, 'aegis', 'rejected', 1)").run(id)
+  const moved = (id: number) => state.db.prepare("UPDATE tasks SET status = 'in_progress' WHERE id = ?").run(id)
+
+  it.each([['a newer review', later], ['a move', moved]])('a submitted approval gives way to %s', async (_name, meanwhile) => {
+    const id = await checked()
+    state.onCall = () => meanwhile(id)
+    expect(await (await review(id, 'approved')).json()).toMatchObject({ success: true, done: false })
+    expect(status(id)).not.toBe('done')
+  })
+
+  it('a submitted approval gives way to a rejection sent during the checks', async () => {
+    const id = await checked()
+    let rejection: Promise<unknown> | undefined
+    state.onCall = () => {
+      state.onCall = null
+      rejection = review(id, 'rejected')
+    }
+    await review(id, 'approved')
+    await rejection
+    expect(status(id)).toBe('in_progress')
+  })
+
+  it.each([['a newer review', later], ['a move', moved]])("the reviewer's approval gives way to %s", async (_name, meanwhile) => {
+    const id = await checked()
+    state.onCall = () => meanwhile(id)
+    await runAegisReviews()
+    expect(status(id)).not.toBe('done')
+  })
+})
+
+describe('recurring tasks', () => {
+  it('give each new task the checks of the template', async () => {
+    const template = newTask('inbox', { title: 'Weekly report', metadata: JSON.stringify({ recurrence: { enabled: true, cron_expr: '* * * * *', last_spawned_at: null, parent_task_id: null } }) })
+    await add(template, kinds.pr_merged.check)
+    await add(template, kinds.issue_closed.check)
+    await REMOVE(request(`/api/tasks/${template}/checks?checkId=${listChecks(template, 1)[1]!.id}`, 'DELETE'), params(template))
+    await spawnRecurringTasks()
+    const child = state.db.prepare('SELECT id FROM tasks WHERE id != ?').get(template).id
+    expect(listChecks(child, 1)).toMatchObject([{ kind: 'pr_merged', target: { repo: 'demo/app', number: 1 }, results: [] }])
+  })
+})
+
+describe('after GitHub sync could not finish a task', () => {
+  const project = { id: 1, github_repo: 'demo/app', github_sync_enabled: 1 }
+  const task = (id: number) => state.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id)
+
+  it('a push leaves the issue closed, until the task has been done', async () => {
+    state.db.prepare("INSERT INTO projects (workspace_id, name, slug, ticket_prefix, github_repo, github_sync_enabled) VALUES (1, 'App', 'app', 'APP', 'demo/app', 1)").run()
+    const id = newTask('review', { github_repo: 'demo/app', github_issue_number: 2, updated_at: 1 })
+    approve(id)
+    state.github[PR].body.merged_at = null
+    await add(id, kinds.pr_merged.check)
+    state.issues = [{ number: 2, state: 'closed', title: 'T', body: '', labels: [], updated_at: new Date(Date.now() - 60_000).toISOString() }]
+    await pullFromGitHub(project, 1)
+    vi.mocked(fetchIssue).mockResolvedValue({ state: 'closed', labels: [] } as never)
+
+    vi.mocked(updateIssue).mockClear()
+    await pushTaskToGitHub(task(id), project)
+    expect(vi.mocked(updateIssue).mock.calls[0]![2]).not.toHaveProperty('state')
+
+    state.github[PR].body.merged_at = '2026-01-01T00:00:00Z'
+    age()
+    await finish(id)
+    state.db.prepare("UPDATE tasks SET status = 'review' WHERE id = ?").run(id)
+    vi.mocked(updateIssue).mockClear()
+    await pushTaskToGitHub(task(id), project)
+    expect(vi.mocked(updateIssue).mock.calls[0]![2]).toHaveProperty('state', 'open')
+  })
+})
+
+describe('load', () => {
+  it('reuses a failed result for a moment, but "Check now" does not', async () => {
+    const id = newTask()
+    approve(id)
+    state.github[PR].body.merged_at = null
+    await add(id, kinds.pr_merged.check)
+    await finish(id)
+    await finish(id)
+    expect(state.calls).toHaveLength(1)
+    await run(id)
+    expect(state.calls).toHaveLength(2)
+    age()
+    await finish(id)
+    expect(state.calls).toHaveLength(3)
+  })
+
+  it('does not repeat the same comment', async () => {
+    const id = newTask()
+    state.github[PR].body.merged_at = null
+    await add(id, kinds.pr_merged.check)
+    const submit = () => REVIEW(request('/api/quality-review', 'POST', { taskId: id, reviewer: 'aegis', status: 'approved', notes: 'ok' }))
+    const comments = () => state.db.prepare("SELECT COUNT(*) AS n FROM comments WHERE task_id = ? AND author = 'checks'").get(id).n
+    await submit()
+    await submit()
+    expect(comments()).toBe(1)
+    state.github = {}
+    age()
+    await submit()
+    expect(comments()).toBe(2)
+  })
+})
+
+describe('deleting a task that has checks', () => {
+  const remove = (id: number) => DELETE_TASK(request(`/api/tasks/${id}`, 'DELETE'), params(id))
+
+  it('takes a signed-in person, and the audit trail keeps the checks', async () => {
+    const id = newTask()
+    await add(id, kinds.pr_merged.check)
+    state.user = apiKey
+    expect((await remove(id)).status).toBe(403)
+    expect(listChecks(id, 1)).toHaveLength(1)
+    state.user = operator
+    expect((await remove(id)).status).toBe(200)
+    const entry = state.db.prepare("SELECT actor, detail FROM audit_log WHERE action = 'task_deleted_with_checks'").get()
+    expect(entry.actor).toBe('demo')
+    expect(JSON.parse(entry.detail).checks).toMatchObject([{ kind: 'pr_merged', target: { repo: 'demo/app', number: 1 } }])
+  })
+
+  it('leaves tasks without checks as before', async () => {
+    state.user = apiKey
+    expect((await remove(newTask())).status).toBe(200)
+  })
+})
+
+describe('the checks on a pull request, as they are now', () => {
+  const entry = (status: string, conclusion: string | null) => ({ status, conclusion, started_at: null, completed_at: null })
+  async function outcome(runs: unknown[], ...statuses: string[]) {
+    state.github[RUNS] = { status: 200, body: { total_count: runs.length, check_runs: runs } }
+    state.github[STATUS] = statusReply(...statuses)
+    const id = newTask()
+    await add(id, kinds.checks_passed.check)
+    await run(id)
+    return listChecks(id, 1)[0]!.results[0]!
+  }
+  const ok = entry('completed', 'success')
+
+  it.each([
+    ['only skipped and neutral runs', [entry('completed', 'skipped'), entry('completed', 'neutral')], [], 'unchecked'],
+    ['a failing commit status', [ok], ['failure'], 'contradicted'],
+    ['a commit status in error', [ok], ['error'], 'contradicted'],
+    ['a pending commit status', [ok], ['pending'], 'unchecked'],
+    ['only a commit status, no check run', [], ['success'], 'unchecked'],
+    ['a queued run', [ok, entry('queued', null)], [], 'unchecked'],
+    ['a success without a start time', [ok], ['success'], 'confirmed'],
+    ['no checks at all', [], [], 'contradicted'],
+  ] as Array<[string, unknown[], string[], string]>)('%s', async (_name, runs, statuses, expected) => {
+    const last = await outcome(runs, ...statuses)
+    expect(last.result).toBe(expected)
+    expect(last.reason).not.toContain('ran again')
+  })
+
+  it('is "couldn\'t check" when the commit status cannot be read', async () => {
+    const id = newTask()
+    delete state.github[STATUS]
+    await add(id, kinds.checks_passed.check)
+    await run(id)
+    expect(results(id)).toEqual(['unchecked'])
+  })
+})
+
+describe('a page that leads elsewhere', () => {
+  async function outcome(finalUrl: string) {
+    state.pages[URL_] = { status: 200, body: 'Version 2', complete: true, finalUrl } as never
+    const id = newTask()
+    await add(id, kinds.page_loads.check)
+    await run(id)
+    return listChecks(id, 1)[0]!.results[0]!
+  }
+
+  it.each(['https://demo.example.com/sign-in', 'https://other.example.com/', 'https://demo.example.com/?next=%2F'])('is "couldn\'t check", without saying where: %s', async finalUrl => {
+    const last = await outcome(finalUrl)
+    expect(last).toMatchObject({ result: 'unchecked', reason: 'It led to another page.', evidenceUrl: URL_ })
+  })
+
+  it.each(['https://demo.example.com', 'https://www.demo.example.com/', 'https://DEMO.example.com/'])('is fine for a small difference: %s', async finalUrl => {
+    expect((await outcome(finalUrl)).result).toBe('confirmed')
+  })
+})
+
 describe('tasks without checks', () => {
   it('finish as before, without contacting anything', async () => {
     const [one, two, three] = [newTask(), newTask(), newTask()]
@@ -386,7 +613,7 @@ describe('who may do what', () => {
       expect((await add(id, kinds.issue_closed.check)).status).toBe(403)
       expect((await run(id)).status).toBe(403)
       expect((await remove(id, check.id)).status).toBe(403)
-      if (user.role !== 'admin') expect((await DELETE_TASK(request(`/api/tasks/${id}`, 'DELETE'), params(id))).status).toBe(403)
+      expect((await DELETE_TASK(request(`/api/tasks/${id}`, 'DELETE'), params(id))).status).toBe(403)
       expect(listChecks(id, 1)).toHaveLength(1)
     })
 
