@@ -89,7 +89,7 @@ function locked<T>(work: () => T): T {
 const write = (rules: Rule[]) => atomicReplaceFileSync(rulesPath(), serialise(rules), 0o600)
 
 /** The value as the hook will compare it, or an InvalidRuleError saying what is wrong. */
-function checkValue(kind: RuleKind, raw: string | null | undefined): string | null {
+export function checkValue(kind: RuleKind, raw: string | null | undefined): string | null {
   if (kind === 'all') return null
   const value = (raw ?? '').trim()
   if (!value || /[\u0000-\u001f]/.test(value)) throw new InvalidRuleError('Say what to stop')

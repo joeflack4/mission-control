@@ -1,4 +1,5 @@
 import { getDatabase, logAuditEvent } from './db'
+import { updateRecords } from '@/lib/approvals/records'
 import { syncAgentsFromConfig } from './agent-sync'
 import { config, ensureDirExists } from './config'
 import { join, dirname } from 'path'
@@ -479,7 +480,8 @@ async function tick() {
       const result = id === 'auto_backup' ? await runBackup()
         : id === 'agent_heartbeat' ? await runHeartbeatCheck()
         : id === 'webhook_retry' ? await processWebhookRetries()
-        : id === 'claude_session_scan' ? await syncClaudeSessions()
+        // The approvals log is read on the same beat, before old transcripts are removed.
+        : id === 'claude_session_scan' ? await updateRecords().catch(err => logger.warn({ err }, 'Approval records not read')).then(() => syncClaudeSessions())
         : id === 'skill_sync' ? await syncSkillsFromDisk()
         : id === 'local_agent_sync' ? await syncLocalAgents()
         : id === 'gateway_agent_sync' ? await syncAgentsFromConfig('scheduled').then(async r => {
