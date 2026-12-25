@@ -101,6 +101,10 @@
       "description": "Stop Claude Code tool calls on this computer"
     },
     {
+      "name": "Approvals",
+      "description": "Ask about or refuse risky Claude Code tool calls on this computer"
+    },
+    {
       "name": "Docs",
       "description": "API documentation"
     }
@@ -3887,6 +3891,302 @@
           },
           "403": {
             "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/approvals": {
+      "get": {
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "The approval rules, whether the hook applies them, the numbers and the latest matched calls",
+        "description": "Any signed-in user can read. Records never hold a command, its input, a path or message text.",
+        "operationId": "getApprovals",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Change one thing in the approval rules, or reset a broken approvals file",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused.",
+        "operationId": "changeApprovals",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "kind",
+                      "effect"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "effect"
+                      },
+                      "kind": {
+                        "enum": [
+                          "publish",
+                          "deploy",
+                          "delete",
+                          "send",
+                          "spend",
+                          "never"
+                        ]
+                      },
+                      "effect": {
+                        "enum": [
+                          "off",
+                          "record",
+                          "ask",
+                          "refuse"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "effect"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "all"
+                      },
+                      "effect": {
+                        "enum": [
+                          "off",
+                          "record",
+                          "ask",
+                          "refuse"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "kind",
+                      "pattern",
+                      "on"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "pattern"
+                      },
+                      "kind": {
+                        "enum": [
+                          "publish",
+                          "deploy",
+                          "delete",
+                          "send",
+                          "spend",
+                          "never"
+                        ]
+                      },
+                      "pattern": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "on": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "kind",
+                      "type",
+                      "value"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "add"
+                      },
+                      "kind": {
+                        "enum": [
+                          "publish",
+                          "deploy",
+                          "delete",
+                          "send",
+                          "spend",
+                          "never",
+                          null
+                        ]
+                      },
+                      "type": {
+                        "enum": [
+                          "tool",
+                          "command"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "effect": {
+                        "enum": [
+                          "off",
+                          "record",
+                          "ask",
+                          "refuse"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "id",
+                      "effect"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "ownEffect"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "effect": {
+                        "enum": [
+                          "off",
+                          "record",
+                          "ask",
+                          "refuse"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "id"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "remove"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "reset"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Not a valid request"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "409": {
+            "description": "The approvals file is broken"
+          }
+        }
+      }
+    },
+    "/api/approvals/test": {
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Which approval rules would match a command or a tool",
+        "description": "Any signed-in user. Nothing is run.",
+        "operationId": "testApprovals",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "value"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "tool",
+                      "command"
+                    ]
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Not a valid request"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "409": {
+            "description": "The approvals file is broken"
           }
         }
       }

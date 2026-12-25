@@ -58,6 +58,7 @@ const SuperAdminPanel = dynamic(() => import('@/components/panels/super-admin-pa
 const AgentHierarchyPanel = dynamic(() => import('@/components/panels/agent-hierarchy-panel').then(mod => mod.AgentHierarchyPanel), { loading: panelLoading })
 const ClaimsPanel = dynamic(() => import('@/components/panels/claims-panel').then(mod => mod.ClaimsPanel), { loading: panelLoading })
 const OffSwitchPanel = dynamic(() => import('@/components/panels/off-switch-panel').then(mod => mod.OffSwitchPanel), { loading: panelLoading })
+const ApprovalsPanel = dynamic(() => import('@/components/panels/approvals-panel').then(mod => mod.ApprovalsPanel), { loading: panelLoading })
 const AgentTasksPanel = dynamic(() => import('@/components/panels/agent-tasks-panel').then(mod => mod.AgentTasksPanel), { loading: panelLoading })
 const ComputersPanel = dynamic(() => import('@/components/panels/computers-panel').then(mod => mod.ComputersPanel), { loading: panelLoading })
 const OfficePanel = dynamic(() => import('@/components/panels/office-panel').then(mod => mod.OfficePanel), { loading: panelLoading })
@@ -639,6 +640,8 @@ function ContentRouter({ tab }: { tab: string }) {
       return <ClaimsPanel />
     case 'off-switch':
       return <OffSwitchPanel />
+    case 'approvals':
+      return <ApprovalsPanel />
     case 'project-needs':
       return <AgentTasksPanel />
     case 'computers':

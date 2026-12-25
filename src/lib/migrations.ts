@@ -1723,6 +1723,29 @@ const migrations: Migration[] = [
           BEGIN UPDATE tasks SET github_close_held = 0 WHERE id = NEW.id; END;
       `)
     }
+  },
+  {
+    // Calls the approval rules matched, read from the hook's log and kept. Never the command or its input.
+    id: '062_approvals',
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS approval_events (
+          id TEXT PRIMARY KEY,
+          time INTEGER NOT NULL,
+          session_id TEXT,
+          agent_id TEXT,
+          tool TEXT,
+          tool_use_id TEXT,
+          rule TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          effect TEXT NOT NULL,
+          mode TEXT,
+          outcome TEXT,
+          checked_at INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_approval_events_time ON approval_events(time);
+      `)
+    }
   }
 ]
 
