@@ -54,10 +54,16 @@ What each Claude Code skill costs. This moves here from [skill-costs](https://gi
 One small Claude Code hook runs before every tool call, sub-agents included, and reads a rules file on that computer.
 
 - **Done. Off switch:** for one session, one project, one tool or command, or everything. The next tool call is refused. Installed on Joe's Mac.
-- **Not done. Approval by risk:** most calls pass without a prompt. Risky ones ask (publish, deploy, delete, send, spend). A few are always refused. The aim is few prompts, so people read them.
-- **Record:** every refusal and approval, with the rule and the reason. Done for the off switch's refusals.
+- **Done. Approval by risk:** rules by kind of action (publish, deploy, delete, send, spend, and a short "never" list), plus your own. Each is Off, Only record, Ask or Refuse, set on the Approvals page. Everything starts as Off. The same hook reads them after the off switch, and it only ever adds a question or a refusal. The aim is few prompts, so people read them: start with Only record and look at the numbers. **The installed hook has to be updated once,** with the button on the Off switch page.
+- **Done. Record:** every refusal and every matched call, with the rule. Whether the person said yes is read from the session's transcript; when it can't be told, the record says so. A record never holds a command, its input, a path or message text.
 
-**Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. A refusal holds [even when permission prompts are bypassed](https://code.claude.com/docs/en/hooks-guide). An agent that can edit its own settings could remove the hook, so the app shows when it's missing. Cloud sessions don't read this computer's settings, so the switch doesn't reach them. Claude Code can also be started without hooks, and a project's settings can turn them off.
+**Limits:** a hook can refuse the next action. It can't interrupt one already running or stop the model mid-answer. Hooks let the call through when they fail, unless set to block, so the rules file stays on the computer and works when the app is down. A refusal holds [even when permission prompts are bypassed](https://code.claude.com/docs/en/hooks-guide). An agent that can edit its own settings could remove the hook, so the app shows when it's missing. Cloud sessions don't read this computer's settings, so neither the switch nor the approvals reach them. Claude Code can also be started without hooks, and a project's settings can turn them off.
+
+**More limits of approvals:**
+
+- **It isn't a wall.** Command rules read the words of a command, so a script, `sh -c`, an alias, a variable or another program gets past them. Tools are matched by name. A force push that names no branch isn't counted as one to main.
+- **A question stops the agent** until someone answers. In `claude -p`, also with auto mode, Claude Code refuses the call instead and tells Claude why (tried on 2.1.341). In auto mode in a terminal, its [docs](https://code.claude.com/docs/en/hooks) say the question is shown. In bypass mode they don't say, and it wasn't tried.
+- **A broken approvals file lets calls through,** as if there were no rules. The hook logs it and warns at most every ten minutes, and the page shows it in red. The off switch is the strict part: a broken rules file there refuses every call. Approvals only add care, and a typo in them shouldn't stop every session on the computer.
 
 ### 4. Web version
 
