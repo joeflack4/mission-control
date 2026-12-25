@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { apiFetch } from '@/lib/api-client'
 import type { HookStatus } from '@/lib/off-switch/install'
 import type { Rule } from '@/lib/off-switch/rules'
 import { useMissionControl } from '@/store'
+import { GroupedSessions, GroupMenu, GroupSettings, useAgentGroups } from './agent-groups'
 import { OffSwitchSessionButton } from './off-switch-session-button'
 import type { HierarchyNode, HierarchyResult } from '@/lib/claude-hierarchy'
 
@@ -58,7 +59,7 @@ interface Switch {
   change: (body: object) => void
 }
 
-function NodeRow({ node, depth, now, offSwitch }: { node: HierarchyNode; depth: number; now: number; offSwitch?: Switch | null }) {
+function NodeRow({ node, depth, now, offSwitch, menu }: { node: HierarchyNode; depth: number; now: number; offSwitch?: Switch | null; menu?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const hasKids = node.children.length > 0
   return (
@@ -99,6 +100,7 @@ function NodeRow({ node, depth, now, offSwitch }: { node: HierarchyNode; depth: 
           </span>
           <span title={costHint(node)}>{costText(node)}</span>
           <span>{fmtAgo(node.lastActivityAt, now)}</span>
+          {menu}
           {offSwitch && node.kind === 'session' && (
             <OffSwitchSessionButton
               name={node.name}
@@ -120,7 +122,10 @@ export function AgentHierarchyPanel() {
   const [days, setDays] = useState(14)
   const [loading, setLoading] = useState(false)
 
-  const isAdmin = useMissionControl((state) => state.currentUser?.role) === 'admin'
+  const role = useMissionControl((state) => state.currentUser?.role)
+  const isAdmin = role === 'admin'
+  const canSort = isAdmin || role === 'operator'
+  const { groups, load: loadGroups, change: changeGroups } = useAgentGroups(setError)
   const [rules, setRules] = useState<Rule[] | null>(null)
 
   const loadSwitch = useCallback(async () => {
@@ -147,6 +152,7 @@ export function AgentHierarchyPanel() {
 
   const load = useCallback(async () => {
     loadSwitch()
+    loadGroups()
     setLoading(true)
     try {
       const res = await apiFetch<HierarchyResult>(`/api/claude/hierarchy?days=${days}`)
@@ -157,7 +163,7 @@ export function AgentHierarchyPanel() {
     } finally {
       setLoading(false)
     }
-  }, [days, loadSwitch])
+  }, [days, loadSwitch, loadGroups])
 
   useEffect(() => {
     load()
@@ -191,13 +197,19 @@ export function AgentHierarchyPanel() {
             {data.totals.sessions} sessions, {data.totals.subagents} sub-agents, {data.totals.running} running, {data.totals.needsInput} need input.
             Unread is a heuristic. Costs are estimates at API list prices.
           </div>
+          {canSort && groups && <GroupSettings groups={groups} change={changeGroups} />}
           {data.machines.map((m) => (
             <div key={m.id}>
               <div className="font-semibold py-1 border-b border-border">{m.name}</div>
               {m.sessions.length === 0 && <div className="text-sm text-muted-foreground py-2">No sessions in this window.</div>}
-              {m.sessions.map((s) => (
-                <NodeRow key={s.id} node={s} depth={1} now={data.generatedAt} offSwitch={offSwitch} />
-              ))}
+              <GroupedSessions
+                sessions={m.sessions}
+                groups={groups}
+                row={(s) => (
+                  <NodeRow key={s.id} node={s} depth={1} now={data.generatedAt} offSwitch={offSwitch}
+                    menu={canSort && groups && <GroupMenu session={s} groups={groups} change={changeGroups} />} />
+                )}
+              />
             </div>
           ))}
         </>

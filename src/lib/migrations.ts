@@ -1746,6 +1746,25 @@ const migrations: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_approval_events_time ON approval_events(time);
       `)
     }
+  },
+  {
+    // The owner's own groups for the Agent Tree. The first two are made here, once.
+    id: '063_agent_groups',
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_groups (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          starts_folded INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS agent_group_sessions (
+          session_id TEXT PRIMARY KEY,
+          group_id INTEGER NOT NULL
+        );
+        INSERT INTO agent_groups (name, position, starts_folded) VALUES ('Care about now', 1, 0), ('Not now', 2, 1);
+      `)
+    }
   }
 ]
 
