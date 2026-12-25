@@ -48,7 +48,7 @@ playwright-report/
 /e2e-channels-*.png
 docs/_*.png
 
-# Claude Code context files (root CLAUDE.md is committed for AI agent discovery)
+# Claude Code context files (the root CLAUDE.md is committed: it points to AGENTS.md)
 **/CLAUDE.md
 !/CLAUDE.md
 
