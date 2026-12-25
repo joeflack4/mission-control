@@ -188,15 +188,17 @@ export async function refuseDone(
   options: { automatic?: boolean; deps?: CheckDeps } = {},
 ): Promise<Refusal | null> {
   const db = getDatabase()
-  const gated = [taskIds].flat().filter(id => {
+  const needsChecks = (id: number) => {
     const task = db.prepare('SELECT status FROM tasks WHERE id = ? AND workspace_id = ?').get(id, workspaceId) as { status: string } | undefined
-    return task && task.status !== 'done' && hasChecks(id, workspaceId)
-  })
-  if (gated.length === 0) return null
+    return task !== undefined && task.status !== 'done' && hasChecks(id, workspaceId)
+  }
+  const ids = [taskIds].flat()
+  const due = ids.filter(needsChecks)
+  if (due.length === 0) return null
 
   const deps = options.deps ?? taskCheckDeps()
   const since = deps.now() - REUSE_MS
-  for (const id of gated) {
+  for (const id of due) {
     try {
       await runChecks(id, workspaceId, deps, since)
     } catch (err) {
@@ -204,8 +206,9 @@ export async function refuseDone(
     }
   }
 
-  // Judged only after every run, from what is stored: a check added in the meantime has no result.
-  for (const id of gated) {
+  // Judged only after every run, from what is stored, and asked again for every task:
+  // a check added in the meantime has no result.
+  for (const id of ids.filter(needsChecks)) {
     const checks = listChecks(id, workspaceId)
     const passed = checks.filter(c => c.results[0]?.result === 'confirmed' && c.results[0].checkedAt >= since)
     if (passed.length === checks.length) continue

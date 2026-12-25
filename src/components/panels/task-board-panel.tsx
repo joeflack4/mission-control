@@ -1056,7 +1056,6 @@ export function TaskBoardPanel() {
                               PR #{task.github_pr_number}
                             </a>
                           )}
-                          {checkCounts[task.id] && <TaskChecksBadge count={checkCounts[task.id]} />}
                           {task.aegisApproved && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
                               Aegis
@@ -1076,6 +1075,10 @@ export function TaskBoardPanel() {
                     <div className="mb-2 ml-5.5 line-clamp-2 overflow-hidden text-xs text-muted-foreground">
                       <MarkdownRenderer content={task.description} preview />
                     </div>
+                  )}
+
+                  {checkCounts[task.id] && (
+                    <div className="mb-2 ml-5.5"><TaskChecksBadge count={checkCounts[task.id]} /></div>
                   )}
 
                   {/* Footer: assignee, priority, timestamp */}

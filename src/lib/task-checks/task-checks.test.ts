@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   github: {} as Record<string, { status: number; body: any }>,
   pages: {} as Record<string, { status: number; body?: string; complete?: boolean }>,
   calls: [] as string[],
+  onCall: null as (() => void) | null,
   issues: [] as any[],
   verdict: 'VERDICT: APPROVED\nNOTES: looks fine',
 }))
@@ -37,6 +38,7 @@ vi.mock('@/lib/claims/check', async importOriginal => ({
   defaultDeps: () => ({
     github: async (apiPath: string) => {
       state.calls.push(apiPath)
+      state.onCall?.()
       const reply = state.github[apiPath]
       if (!reply) throw new Error('offline')
       return reply
@@ -143,6 +145,7 @@ beforeEach(() => {
   state.db.exec("CREATE TABLE IF NOT EXISTS gateways (status TEXT); INSERT INTO gateways VALUES ('healthy')")
   state.user = person
   state.calls = []
+  state.onCall = null
   state.issues = []
   state.verdict = 'VERDICT: APPROVED\nNOTES: looks fine'
   allTrue()
@@ -238,6 +241,29 @@ describe('every way to done', () => {
     merge()
     expect((await move()).status).toBe(200)
     expect([status(plain), status(id)]).toEqual(['done', 'done'])
+  })
+
+  it('bulk update: a task that gets a check or an approval while others are checked does not slip through', async () => {
+    const id = await blocked()
+    const late = newTask()
+    approve(id)
+    approve(late)
+    merge()
+    const move = () => PUT_MANY(request('/api/tasks', 'PUT', { tasks: [{ id, status: 'done' }, { id: late, status: 'done' }] }))
+    const moving = move()
+    state.db.prepare("INSERT INTO task_checks (task_id, workspace_id, kind, target, created_by, created_at) VALUES (?, 1, 'issue_closed', '{}', 'demo', 1)").run(late)
+    expect((await moving).status).toBe(409)
+    expect([status(id), status(late)]).toEqual(['review', 'review'])
+
+    // An approval that arrives during the checks must not count for this batch.
+    const checked = await blocked()
+    approve(checked)
+    merge()
+    const unapproved = newTask()
+    state.onCall = () => approve(unapproved)
+    const batch = await PUT_MANY(request('/api/tasks', 'PUT', { tasks: [{ id: checked, status: 'done' }, { id: unapproved, status: 'done' }] }))
+    expect(batch.status).toBe(403)
+    expect(status(unapproved)).toBe('review')
   })
 
   it('a submitted review is kept but does not finish the task', async () => {
