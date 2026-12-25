@@ -95,6 +95,7 @@
     "claims": "完成声明",
     "computers": "计算机",
     "offSwitch": "停止开关",
+    "phoneNotifications": "手机通知",
     "approvalRules": "审批规则",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2745,6 +2746,54 @@
       "bypass": "即使跳过权限提示，“拒绝”仍然有效。该模式下是否显示询问尚未验证，因此不要依赖“询问”。",
       "records": "记录包含时间、会话、代理、工具和规则。绝不包含命令、输入、路径或消息文本。你的回答从会话记录中读取。只有一次性的同意才算作已批准。",
       "off": "停止开关优先。云端会话和不带钩子启动的会话不受管理。能编辑这些文件或自身设置的代理可以关闭它。"
+    }
+  },
+  "phoneNotifications": {
+    "title": "手机通知",
+    "subtitle": "选择这台计算机向你的手机发送什么。更改立即生效。",
+    "computer": "这些设置仅适用于这台计算机：{name}",
+    "loading": "正在加载设置",
+    "loadFailed": "无法加载设置。",
+    "retry": "重试",
+    "todayTitle": "今天的 ntfy",
+    "checking": "正在检查...",
+    "notChecked": "无法检查。",
+    "today": "今天已发送：{sent} 条。剩余：{limit} 条中的 {left} 条。",
+    "low": "剩余消息不多：{left} 条。已不多于为语音保留的数量。",
+    "shared": "ntfy 按网络地址计数，因此同一网络中的其他计算机也计算在内。",
+    "finished": {
+      "label": "代理完成时推送",
+      "help": "代理完成后向你的手机发送消息。"
+    },
+    "waiting_on_you": {
+      "label": "代理等你时推送",
+      "help": "代理需要你回答或批准时向你的手机发送消息。"
+    },
+    "idle_reminder": {
+      "label": "空闲语音提醒",
+      "help": "会话闲置一段时间后，计算机会再说一次任务已完成。"
+    },
+    "reserve_for_voice": {
+      "label": "为语音保留的消息数",
+      "help": "当今天剩余消息不多于这个数量时，不再发送手机推送。0 表示关闭。"
+    },
+    "voice": "语音通知无法在此关闭，因为代理在卡住时会使用它。",
+    "save": "保存",
+    "saved": "已保存。",
+    "saveFailed": "无法保存设置。",
+    "adminOnly": "只有管理员可以更改这些设置。",
+    "problem": {
+      "unset": "要使用此页面，请将 MC_NOTIFICATIONS_FILE 设为通知文件的完整路径，然后重新启动应用。参见 .env.example。",
+      "relative": "MC_NOTIFICATIONS_FILE 必须是完整路径。",
+      "missing": "通知文件不存在。",
+      "notFile": "通知文件不是常规文件。",
+      "unreadable": "无法读取通知文件。",
+      "tooLarge": "通知文件太大。",
+      "invalid": "通知文件不是有效的 JSON。请手动修复。未做任何更改。",
+      "wrongType": "通知文件中 {key} 的值类型错误。请手动修复。未做任何更改。",
+      "stale": "页面加载后文件已改变，因此未保存。请重新更改。",
+      "busy": "文件正在被更改。请重试。",
+      "failed": "无法保存文件。"
     }
   }
 }

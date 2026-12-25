@@ -95,6 +95,7 @@
     "claims": "Affirmations",
     "computers": "Ordinateurs",
     "offSwitch": "Arrêt d’urgence",
+    "phoneNotifications": "Notifications mobiles",
     "approvalRules": "Règles d’approbation",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2745,6 +2746,54 @@
       "bypass": "Refuser fonctionne aussi quand les demandes d’autorisation sont contournées. L’affichage de la question dans ce mode n’a pas été vérifié : ne comptez pas sur Demander.",
       "records": "Une trace contient l’heure, la session, l’agent, l’outil et la règle. Jamais la commande, ses données, un chemin ou le texte d’un message. Votre réponse est lue dans la transcription de la session. Seul un oui ponctuel compte comme approuvé.",
       "off": "Le coupe-circuit passe en premier. Les sessions cloud et celles lancées sans hooks ne sont pas couvertes. Un agent capable de modifier ces fichiers ou ses réglages peut désactiver ceci."
+    }
+  },
+  "phoneNotifications": {
+    "title": "Notifications mobiles",
+    "subtitle": "Choisissez ce que cet ordinateur envoie à votre téléphone. Les changements s’appliquent tout de suite.",
+    "computer": "Ces réglages ne concernent que cet ordinateur : {name}",
+    "loading": "Chargement des réglages",
+    "loadFailed": "Impossible de charger les réglages.",
+    "retry": "Réessayer",
+    "todayTitle": "Aujourd’hui sur ntfy",
+    "checking": "Vérification...",
+    "notChecked": "Vérification impossible.",
+    "today": "Messages envoyés aujourd’hui : {sent}. Restants : {left} sur {limit}.",
+    "low": "Il reste peu de messages : {left}. C’est au plus le nombre réservé à la voix.",
+    "shared": "ntfy compte par adresse internet, donc les autres ordinateurs du même réseau comptent aussi.",
+    "finished": {
+      "label": "Alerte quand un agent a fini",
+      "help": "Envoie un message à votre téléphone quand un agent a terminé."
+    },
+    "waiting_on_you": {
+      "label": "Alerte quand un agent vous attend",
+      "help": "Envoie un message à votre téléphone quand un agent a besoin de votre réponse ou de votre accord."
+    },
+    "idle_reminder": {
+      "label": "Rappel vocal d’inactivité",
+      "help": "L’ordinateur redit que le travail est fini quand une session reste inactive."
+    },
+    "reserve_for_voice": {
+      "label": "Messages réservés à la voix",
+      "help": "Les alertes mobiles sont ignorées quand il reste ce nombre de messages ou moins aujourd’hui. 0 désactive cela."
+    },
+    "voice": "Les notifications vocales ne peuvent pas être coupées ici, car les agents s’en servent quand ils sont bloqués.",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "saveFailed": "Impossible d’enregistrer les réglages.",
+    "adminOnly": "Seul un administrateur peut changer ces réglages.",
+    "problem": {
+      "unset": "Pour utiliser cette page, mettez dans MC_NOTIFICATIONS_FILE le chemin complet de votre fichier de notifications, puis redémarrez l’application. Voir .env.example.",
+      "relative": "MC_NOTIFICATIONS_FILE doit être un chemin complet.",
+      "missing": "Le fichier de notifications n’existe pas.",
+      "notFile": "Le fichier de notifications n’est pas un fichier ordinaire.",
+      "unreadable": "Le fichier de notifications ne peut pas être lu.",
+      "tooLarge": "Le fichier de notifications est trop grand.",
+      "invalid": "Le fichier de notifications n’est pas un JSON valide. Corrigez-le à la main. Rien n’a été changé.",
+      "wrongType": "Le fichier de notifications a une valeur du mauvais type à {key}. Corrigez-la à la main. Rien n’a été changé.",
+      "stale": "Le fichier a changé depuis le chargement de la page, rien n’a donc été enregistré. Refaites votre changement.",
+      "busy": "Le fichier est en cours de modification. Réessayez.",
+      "failed": "Le fichier n’a pas pu être enregistré."
     }
   }
 }

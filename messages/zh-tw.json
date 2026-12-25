@@ -95,6 +95,7 @@
     "claims": "完成聲明",
     "computers": "電腦",
     "offSwitch": "停止開關",
+    "phoneNotifications": "手機通知",
     "approvalRules": "審批規則",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2745,6 +2746,54 @@
       "bypass": "即使略過權限提示，「拒絕」仍然有效。該模式下是否顯示詢問尚未驗證，因此不要依賴「詢問」。",
       "records": "記錄包含時間、工作階段、代理、工具和規則。絕不包含指令、輸入、路徑或訊息文字。你的回答從工作階段記錄中讀取。只有一次性的同意才算作已核准。",
       "off": "停止開關優先。雲端工作階段和未帶掛鉤啟動的工作階段不受管理。能編輯這些檔案或自身設定的代理可以關閉它。"
+    }
+  },
+  "phoneNotifications": {
+    "title": "手機通知",
+    "subtitle": "選擇這台電腦要傳送什麼到你的手機。變更立即生效。",
+    "computer": "這些設定僅適用於這台電腦：{name}",
+    "loading": "正在載入設定",
+    "loadFailed": "無法載入設定。",
+    "retry": "重試",
+    "todayTitle": "今天的 ntfy",
+    "checking": "檢查中...",
+    "notChecked": "無法檢查。",
+    "today": "今天已傳送：{sent} 則。剩餘：{limit} 則中的 {left} 則。",
+    "low": "剩餘訊息不多：{left} 則。已不多於為語音保留的數量。",
+    "shared": "ntfy 依網路位址計算，因此同一網路中的其他電腦也會算在內。",
+    "finished": {
+      "label": "代理完成時推播",
+      "help": "代理完成後傳訊息到你的手機。"
+    },
+    "waiting_on_you": {
+      "label": "代理等你時推播",
+      "help": "代理需要你回覆或核准時傳訊息到你的手機。"
+    },
+    "idle_reminder": {
+      "label": "閒置語音提醒",
+      "help": "工作階段閒置一段時間後，電腦會再說一次工作已完成。"
+    },
+    "reserve_for_voice": {
+      "label": "為語音保留的訊息數",
+      "help": "當今天剩餘訊息不多於這個數量時，不再傳送手機推播。0 表示關閉。"
+    },
+    "voice": "語音通知無法在此關閉，因為代理卡住時會使用它。",
+    "save": "儲存",
+    "saved": "已儲存。",
+    "saveFailed": "無法儲存設定。",
+    "adminOnly": "只有管理員可以變更這些設定。",
+    "problem": {
+      "unset": "要使用此頁面，請將 MC_NOTIFICATIONS_FILE 設為通知檔案的完整路徑，然後重新啟動應用程式。請參閱 .env.example。",
+      "relative": "MC_NOTIFICATIONS_FILE 必須是完整路徑。",
+      "missing": "通知檔案不存在。",
+      "notFile": "通知檔案不是一般檔案。",
+      "unreadable": "無法讀取通知檔案。",
+      "tooLarge": "通知檔案太大。",
+      "invalid": "通知檔案不是有效的 JSON。請手動修正。未做任何變更。",
+      "wrongType": "通知檔案中 {key} 的值類型錯誤。請手動修正。未做任何變更。",
+      "stale": "頁面載入後檔案已變更，因此未儲存。請再變更一次。",
+      "busy": "檔案正在變更中。請重試。",
+      "failed": "無法儲存檔案。"
     }
   }
 }

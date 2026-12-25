@@ -105,6 +105,10 @@
       "description": "Ask about or refuse risky Claude Code tool calls on this computer"
     },
     {
+      "name": "Phone notifications",
+      "description": "The notification switches that this computer's hooks read"
+    },
+    {
       "name": "Docs",
       "description": "API documentation"
     }
@@ -4190,6 +4194,117 @@
           },
           "409": {
             "description": "The approvals file is broken"
+          }
+        }
+      }
+    },
+    "/api/phone-notifications": {
+      "get": {
+        "tags": [
+          "Phone notifications"
+        ],
+        "summary": "This computer's name and the known switches in the notifications file",
+        "description": "Any signed-in user can read, and so can an API key. Only known values are returned. When the file can't be used, the answer has a problem code instead.",
+        "operationId": "getPhoneNotifications",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Phone notifications"
+        ],
+        "summary": "Change switches in the notifications file",
+        "description": "Needs a signed-in admin. API keys and agent keys are refused. Only the known keys are changed, and the change goes into the audit trail.",
+        "operationId": "changePhoneNotifications",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version",
+                  "changes"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "description": "The version that GET returned"
+                  },
+                  "changes": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "finished": {
+                        "type": "boolean"
+                      },
+                      "waiting_on_you": {
+                        "type": "boolean"
+                      },
+                      "reserve_for_voice": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "idle_reminder": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Not a valid request"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "409": {
+            "description": "The file changed, is busy or can't be used. Nothing was saved."
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        }
+      }
+    },
+    "/api/phone-notifications/usage": {
+      "get": {
+        "tags": [
+          "Phone notifications"
+        ],
+        "summary": "ntfy messages sent and left today",
+        "description": "Read from ntfy's account page for this internet address and kept for 60 seconds. usage is null when it could not be checked or no file is set up.",
+        "operationId": "getPhoneNotificationsUsage",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
           }
         }
       }
