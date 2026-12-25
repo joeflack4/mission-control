@@ -95,7 +95,7 @@
     "claims": "Behauptungen",
     "computers": "Computer",
     "offSwitch": "Notschalter",
-    "riskApprovals": "Freigaben",
+    "approvalRules": "Freigaberegeln",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "Warnungen",
@@ -2614,11 +2614,11 @@
     }
   },
   "approvals": {
-    "title": "Freigaben",
+    "title": "Freigaberegeln",
     "subtitle": "Werkzeugaufrufe von Claude Code auf diesem Computer, die veröffentlichen, bereitstellen, löschen, senden oder Geld ausgeben, können protokolliert, nachgefragt oder abgelehnt werden.",
     "loading": "Freigaben werden geladen",
     "loadFailed": "Die Freigaben konnten nicht geladen werden.",
-    "forbidden": "Nur ein angemeldeter Benutzer dieses Computers kann diese Seite sehen.",
+    "forbidden": "Dein Konto kann diese Seite nicht sehen. Nur ein angemeldeter Administrator kann die Regeln ändern.",
     "retry": "Erneut versuchen",
     "changeFailed": "Das hat nicht geklappt. Nichts wurde geändert.",
     "openOffSwitch": "Aus-Schalter öffnen",
@@ -2743,7 +2743,7 @@
       "other": "Werkzeuge werden am Namen erkannt, ein anders benanntes wird nicht gesehen. Ein Force-Push ohne Branchnamen zählt nicht als Push auf main.",
       "ask": "Eine Frage hält den Agenten an, bis jemand antwortet. Bei claude -p und anderen Läufen, in denen niemand antworten kann, lehnt Claude Code den Aufruf ab.",
       "bypass": "Ablehnen wirkt auch, wenn Berechtigungsfragen übergangen werden. Ob die Frage in diesem Modus erscheint, ist nicht geprüft. Verlass dich dort nicht auf Fragen.",
-      "records": "Ein Eintrag enthält Zeit, Sitzung, Agent, Werkzeug und Regel. Nie den Befehl, seine Eingaben, einen Pfad oder Nachrichtentext. Deine Antwort wird aus dem Protokoll der Sitzung gelesen.",
+      "records": "Ein Eintrag enthält Zeit, Sitzung, Agent, Werkzeug und Regel. Nie den Befehl, seine Eingaben, einen Pfad oder Nachrichtentext. Deine Antwort wird aus dem Protokoll der Sitzung gelesen. Nur ein einmaliges Ja zählt als genehmigt.",
       "off": "Der Aus-Schalter kommt zuerst. Cloud-Sitzungen und Sitzungen ohne Hooks sind nicht abgedeckt. Ein Agent, der diese Dateien oder seine Einstellungen ändern kann, kann dies abschalten."
     }
   }

@@ -40,8 +40,10 @@ export function readLog(now = Date.now()): number {
     let settled: boolean
     let lines: string[]
     try {
-      // Looked at before reading: what was old then is read whole.
-      settled = name !== LOG_NAME && now - fs.statSync(file).mtimeMs > SETTLED_MS
+      // Looked at before reading: what was old then is read whole. A link or a pipe isn't read.
+      const found = fs.lstatSync(file)
+      if (!found.isFile()) continue
+      settled = name !== LOG_NAME && now - found.mtimeMs > SETTLED_MS
       lines = fs.readFileSync(file, 'utf8').split('\n')
     } catch {
       continue
@@ -68,9 +70,11 @@ export function readLog(now = Date.now()): number {
 
 /**
  * What a transcript line with a tool's result says about a question. `source` is who made
- * the decision: a person's answer is `user_…`, and a run with nobody to ask says `config`.
+ * the decision. Only `user_temporary`, a one-time yes, is a person approving:
+ * `user_permanent` is also what a saved allow rule leaves, with nobody there. A run with
+ * nobody to ask says `config`.
  */
-export function outcomeOf(line: any, result: any, mode: string | null = null): Outcome {
+export function outcomeOf(line: any, result: any): Outcome {
   const decision = line.permissionDecision
   const source: string | undefined = decision?.source
   const kind: string | undefined = line.toolDenialKind
@@ -79,16 +83,13 @@ export function outcomeOf(line: any, result: any, mode: string | null = null): O
 
   if (line.toolDenialUnanswered) return 'unanswered'
   if (source === 'user_reject' || source === 'user_abort') return 'refused'
-  if (decision?.decision === 'accept' && source?.startsWith('user_')) return 'approved'
+  if (decision?.decision === 'accept' && source === 'user_temporary') return 'approved'
   if (kind === 'user-rejected' || (!kind && result.is_error && said.startsWith("The user doesn't want to"))) {
     return source === undefined ? 'refused' : 'unanswered'
   }
-  // Stopped by something else, or cut off.
-  if (kind) return 'unknown'
-  if (result.is_error && said.startsWith("Mission Control's approvals:")) return 'unanswered'
-  // It ran. When the line says who allowed it and that wasn't a person, nobody was asked.
-  // With prompts bypassed it isn't known that a question was shown at all.
-  return source === undefined && mode !== 'bypassPermissions' ? 'approved' : 'unknown'
+  if (!kind && result.is_error && said.startsWith("Mission Control's approvals:")) return 'unanswered'
+  // It may have run, but nothing says that a person allowed it.
+  return 'unknown'
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,100}$/
@@ -124,22 +125,26 @@ function findTranscript(session: string, agent: string | null): string | null {
   return null
 }
 
-/** The outcome of each wanted call that has a result. `wanted` maps a call to its permission mode. */
-async function resultsIn(file: string, wanted: Map<string, string | null>): Promise<Map<string, Outcome>> {
-  const found = new Map<string, Outcome>()
+async function resultsIn(file: string, wanted: Set<string>): Promise<Map<string, Outcome>> {
+  const found = new Map<string, { outcome: Outcome; decided: boolean }>()
   const lines = readline.createInterface({ input: fs.createReadStream(file, 'utf8'), crlfDelay: Infinity })
   for await (const raw of lines) {
-    if (!raw.includes('"tool_result"') || ![...wanted.keys()].some(id => raw.includes(id))) continue
+    if (!raw.includes('"tool_result"') || ![...wanted].some(id => raw.includes(id))) continue
     try {
       const line = JSON.parse(raw)
+      // Other lines, such as `api-request-blob`, repeat a result without the decision.
+      if (line.type !== 'user') continue
+      const decided = Boolean(line.permissionDecision || line.toolDenialKind)
       for (const block of line.message?.content ?? []) {
-        if (block?.type === 'tool_result' && wanted.has(block.tool_use_id)) found.set(block.tool_use_id, outcomeOf(line, block, wanted.get(block.tool_use_id)))
+        if (block?.type !== 'tool_result' || !wanted.has(block.tool_use_id)) continue
+        if (found.get(block.tool_use_id)?.decided && !decided) continue
+        found.set(block.tool_use_id, { outcome: outcomeOf(line, block), decided })
       }
     } catch {
       // A line still being written.
     }
   }
-  return found
+  return new Map([...found].map(([id, result]) => [id, result.outcome]))
 }
 
 interface Open {
@@ -148,7 +153,6 @@ interface Open {
   session_id: string | null
   agent_id: string | null
   tool_use_id: string | null
-  mode: string | null
   checked_at: number | null
 }
 
@@ -156,7 +160,7 @@ interface Open {
 export async function settleOutcomes(now = Date.now()): Promise<void> {
   const db = getDatabase()
   const open = db.prepare(`
-    SELECT id, time, session_id, agent_id, tool_use_id, mode, checked_at FROM approval_events
+    SELECT id, time, session_id, agent_id, tool_use_id, checked_at FROM approval_events
     WHERE effect = 'ask' AND outcome IS NULL
   `).all() as Open[]
   const set = db.prepare('UPDATE approval_events SET outcome = ? WHERE id = ?')
@@ -177,7 +181,7 @@ export async function settleOutcomes(now = Date.now()): Promise<void> {
       // A transcript that hasn't changed since the last look has nothing new.
       const changed = file && fs.statSync(file).mtimeMs
       if (changed && rows.some(row => row.checked_at === null || changed >= row.checked_at)) {
-        found = await resultsIn(file, new Map(rows.map(row => [row.tool_use_id!, row.mode])))
+        found = await resultsIn(file, new Set(rows.map(row => row.tool_use_id!)))
       }
     } catch {
       // Gone or unreadable: not known.

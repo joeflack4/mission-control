@@ -95,7 +95,7 @@
     "claims": "Affirmations",
     "computers": "Ordinateurs",
     "offSwitch": "Arrêt d’urgence",
-    "riskApprovals": "Approbations",
+    "approvalRules": "Règles d’approbation",
     "cron": "Cron",
     "webhooks": "Webhooks",
     "alerts": "Alertes",
@@ -2614,11 +2614,11 @@
     }
   },
   "approvals": {
-    "title": "Approbations",
+    "title": "Règles d’approbation",
     "subtitle": "Les appels d’outils de Claude Code sur cet ordinateur qui publient, déploient, suppriment, envoient ou dépensent peuvent être notés, soumis à votre accord ou refusés.",
     "loading": "Chargement des approbations",
     "loadFailed": "Impossible de charger les approbations.",
-    "forbidden": "Seul un utilisateur connecté de cet ordinateur peut voir cette page.",
+    "forbidden": "Votre compte ne peut pas voir cette page. Seul un administrateur connecté peut modifier les règles.",
     "retry": "Réessayer",
     "changeFailed": "Cela n’a pas fonctionné. Rien n’a changé.",
     "openOffSwitch": "Ouvrir le coupe-circuit",
@@ -2743,7 +2743,7 @@
       "other": "Les outils sont reconnus par leur nom : un outil au nom différent passe inaperçu. Un push forcé sans branche nommée ne compte pas comme un push vers main.",
       "ask": "Une question arrête l’agent jusqu’à une réponse. Avec claude -p et dans les autres exécutions où personne ne peut répondre, Claude Code refuse l’appel.",
       "bypass": "Refuser fonctionne aussi quand les demandes d’autorisation sont contournées. L’affichage de la question dans ce mode n’a pas été vérifié : ne comptez pas sur Demander.",
-      "records": "Une trace contient l’heure, la session, l’agent, l’outil et la règle. Jamais la commande, ses données, un chemin ou le texte d’un message. Votre réponse est lue dans la transcription de la session.",
+      "records": "Une trace contient l’heure, la session, l’agent, l’outil et la règle. Jamais la commande, ses données, un chemin ou le texte d’un message. Votre réponse est lue dans la transcription de la session. Seul un oui ponctuel compte comme approuvé.",
       "off": "Le coupe-circuit passe en premier. Les sessions cloud et celles lancées sans hooks ne sont pas couvertes. Un agent capable de modifier ces fichiers ou ses réglages peut désactiver ceci."
     }
   }

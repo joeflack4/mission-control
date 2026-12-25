@@ -95,7 +95,7 @@
     "claims": "Claims",
     "computers": "Computers",
     "offSwitch": "Off switch",
-    "riskApprovals": "Approvals",
+    "approvalRules": "Approval rules",
     "logout": "Logout",
     "cron": "Cron",
     "webhooks": "Webhooks",
@@ -2614,11 +2614,11 @@
     }
   },
   "approvals": {
-    "title": "Approvals",
+    "title": "Approval rules",
     "subtitle": "Claude Code tool calls on this computer that publish, deploy, delete, send or spend can be recorded, asked about or refused.",
     "loading": "Loading approvals",
     "loadFailed": "Couldn't load the approvals.",
-    "forbidden": "Only a signed-in user of this computer can see this page.",
+    "forbidden": "Your account can't see this page. Only a signed-in admin can change the rules.",
     "retry": "Retry",
     "changeFailed": "That didn't work. Nothing was changed.",
     "openOffSwitch": "Open Off switch",
@@ -2743,7 +2743,7 @@
       "other": "Tools are matched by name, so a tool with another name isn't seen. A force push that names no branch isn't counted as one to main.",
       "ask": "A question stops the agent until someone answers. In claude -p and other runs where nobody can answer, Claude Code refuses the call.",
       "bypass": "Refuse also works when permission prompts are bypassed. Whether a question is shown in that mode hasn't been checked, so don't count on Ask there.",
-      "records": "A record has the time, session, agent, tool and rule. Never the command, its input, a path or message text. Your answer is read from the session's transcript.",
+      "records": "A record has the time, session, agent, tool and rule. Never the command, its input, a path or message text. Your answer is read from the session's transcript. Only a one-time yes counts as approved.",
       "off": "The off switch comes first. Cloud sessions and sessions started without hooks aren't covered. An agent that can edit these files or its own settings can turn this off."
     }
   }
