@@ -1561,13 +1561,14 @@ export async function runAegisReviews(): Promise<{ ok: boolean; message: string 
         && await refuseDone(task.id, task.workspace_id, { name: 'aegis' }, { automatic: true })
 
       // Running them takes a while. A newer review, or a move made meanwhile, stands.
+      const status = (db.prepare('SELECT status FROM tasks WHERE id = ? AND workspace_id = ?').get(task.id, task.workspace_id) as { status?: string } | undefined)?.status
       const overtaken = waits && (
-        (db.prepare('SELECT status FROM tasks WHERE id = ? AND workspace_id = ?').get(task.id, task.workspace_id) as { status?: string } | undefined)?.status !== 'quality_review'
+        status !== 'quality_review'
         || (db.prepare('SELECT MAX(id) AS id FROM quality_reviews WHERE task_id = ? AND workspace_id = ?').get(task.id, task.workspace_id) as { id: number }).id !== Number(review.lastInsertRowid)
       )
 
       if (refused || overtaken) {
-        eventBus.broadcast('task.updated', { id: task.id, status: 'quality_review', workspace_id: task.workspace_id })
+        if (status) eventBus.broadcast('task.updated', { id: task.id, status, workspace_id: task.workspace_id })
       } else if (verdict.status === 'approved') {
         db.prepare('UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND workspace_id = ?')
           .run('done', Math.floor(Date.now() / 1000), task.id, task.workspace_id)

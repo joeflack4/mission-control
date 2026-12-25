@@ -572,7 +572,7 @@ describe('a page that leads elsewhere', () => {
 
   it.each(['https://demo.example.com/sign-in', 'https://other.example.com/', 'https://demo.example.com/?next=%2F'])('is "couldn\'t check", without saying where: %s', async finalUrl => {
     const last = await outcome(finalUrl)
-    expect(last).toMatchObject({ result: 'unchecked', reason: 'It led to another page.', evidenceUrl: URL_ })
+    expect(last).toMatchObject({ result: 'unchecked', reason: 'It led to another page. Give the address it ends at.', evidenceUrl: URL_ })
   })
 
   it.each(['https://demo.example.com', 'https://www.demo.example.com/', 'https://DEMO.example.com/'])('is fine for a small difference: %s', async finalUrl => {
