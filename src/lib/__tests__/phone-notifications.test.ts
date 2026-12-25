@@ -76,8 +76,7 @@ const get = async () => (await route.GET(new NextRequest(URL))).json()
 const put = (body: unknown) => route.PUT(new NextRequest(URL, { method: 'PUT', body: JSON.stringify(body) }))
 const change = async (changes: object) => put({ version: (await get()).version, changes })
 const usage = async () => (await (await usageRoute.GET(new NextRequest(`${URL}/usage`))).json()).usage
-const answer = (body: unknown, ok = true) => ({ ok, json: async () => body })
-
+const answer = (body: unknown, ok = true) => new Response(JSON.stringify(body), { status: ok ? 200 : 500 })
 describe('who may', () => {
   it.each([
     ['a viewer', { role: 'viewer' }],
@@ -233,7 +232,7 @@ describe('today on ntfy', () => {
 
   it('sends one plain request and takes only the numbers, for 60 seconds', async () => {
     vi.useFakeTimers()
-    ntfy.mockResolvedValue(answer(account))
+    ntfy.mockImplementation(async () => answer(account))
     state.role = 'viewer'
     expect(await usage()).toEqual({ sent: 200, left: 50, limit: 250 })
     vi.advanceTimersByTime(59_000)
@@ -248,6 +247,7 @@ describe('today on ntfy', () => {
   it.each([
     ['ntfy is down', () => Promise.reject(new Error('offline'))],
     ['ntfy says no', async () => answer(account, false)],
+    ['the answer is far too long', async () => answer({ ...account, more: 'x'.repeat(100_000) })],
     ['the answer has no numbers', async () => answer({ stats: { messages: '1' } })],
   ])('could not be checked when %s', async (_, reply) => {
     ntfy.mockImplementation(reply)
