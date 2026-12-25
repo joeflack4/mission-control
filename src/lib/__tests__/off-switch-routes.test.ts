@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Who may do what through the off switch's routes, against a made-up Claude home.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -112,6 +113,18 @@ describe('changes', () => {
     expect(response.status).toBe(400)
     expect((await response.json()).error).toContain('full path')
     expect((await preview('other')).status).toBe(400)
+  })
+
+  it.each([
+    ['a pipe', (file: string) => execFileSync('mkfifo', [file])],
+    ['a folder', (file: string) => fs.mkdirSync(path.join(file, 'inside'), { recursive: true })],
+  ])('resets a rules file that is %s', async (_, make) => {
+    const dir = path.join(root, 'data', 'off-switch')
+    fs.mkdirSync(dir, { recursive: true })
+    make(path.join(dir, 'rules.json'))
+    expect((await post({ action: 'reset' })).status).toBe(200)
+    expect((await (await get()).json()).broken).toBe(false)
+    expect(fs.readdirSync(dir).some(name => name.startsWith('rules.json.broken-'))).toBe(true)
   })
 
   it('reports a broken rules file and resets it when asked', async () => {

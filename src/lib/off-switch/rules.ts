@@ -153,14 +153,25 @@ export function removeRule(id: string): Rule | null {
   })
 }
 
+/**
+ * Keep a broken file beside itself before it is replaced. Only a plain file is copied:
+ * copying a pipe would hang the app. Anything else is moved out of the way.
+ */
+export function keepBroken(file: string): void {
+  const found = fs.lstatSync(file, { throwIfNoEntry: false })
+  if (!found) return
+  if (!found.isFile()) return fs.renameSync(file, `${file}.broken-${Date.now()}`)
+  try {
+    fs.copyFileSync(file, `${file}.broken`)
+  } catch {
+    // It could not be read, so there is nothing to keep.
+  }
+}
+
 /** Replace a broken rules file with an empty one, keeping the broken one beside it. */
 export function resetRules(): void {
   locked(() => {
-    try {
-      fs.copyFileSync(rulesPath(), `${rulesPath()}.broken`)
-    } catch {
-      // It could not be read, so there is nothing to keep.
-    }
+    keepBroken(rulesPath())
     write([])
   })
 }
